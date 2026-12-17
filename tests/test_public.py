@@ -35,6 +35,14 @@ class Public(unittest.TestCase):
         cfg["wechat"]["account"] = "synthetic"
         f.write_text(json.dumps(cfg))
 
+    def test_demo_has_one_machine_readable_result(self):
+        out = subprocess.check_output(
+            [sys.executable, "-B", str(BASE / "contextctl.py"), "demo"], stderr=subprocess.STDOUT
+        )
+        result = json.loads(out)
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["added_on_replay"], 0)
+
     def test_source_timeline(self):
         self.init()
         self.run_cli("ingest", BASE / "examples/sample.jsonl")

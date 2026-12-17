@@ -2,6 +2,7 @@
 """Jarvis CLI. Explicit imports and on-demand search never invoke the proactive model."""
 
 import argparse, os, sys, json, tempfile, subprocess, contextlib, datetime as dt
+import io
 from pathlib import Path
 
 os.umask(0o077)
@@ -69,7 +70,7 @@ def main():
 
         if (ingest.ROOT / "library.sqlite").exists():
             raise ValueError("Demo requires empty state")
-        with contextlib.redirect_stdout(sys.stderr):
+        with contextlib.redirect_stdout(io.StringIO()):
             for _ in range(2):
                 ingest.ingest(lines(BASE / "examples/sample.jsonl"), "demo-owner")
                 with contextlib.closing(library.connect()) as db:
