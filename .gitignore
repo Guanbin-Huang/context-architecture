@@ -1,0 +1,11 @@
+# Only the reviewed architecture documents and editable diagrams belong here.
+*
+!/.gitignore
+!/README.md
+!/docs/
+!/docs/replication.md
+!/docs/decisions.md
+!/diagrams/
+!/diagrams/system.svg
+!/diagrams/replication.svg
+!/diagrams/decisions.svg
