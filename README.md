@@ -1,4 +1,4 @@
-# 个人上下文系统
+# Jarvis · 个人上下文系统
 
 **如果一次会议改了两次时间，怎样找到最后的约定？如果发言人只是在转述，怎样避免把任务提醒给错的人？**
 
@@ -11,6 +11,28 @@
 | 聊天怎样从一台机器搬到另一台，掉线后怎样接着传 | [增量同步与检索](docs/replication.md) · [同步图](diagrams/replication.svg) |
 | 为什么录音可以持续进行，问答不需要阻塞录音 | [录音主路与问答支路](#录音主路与问答支路) |
 | 何时提醒、如何识别误判、怎样根据反馈调整 | [主动判断与复盘](docs/decisions.md) · [决策图](diagrams/decisions.svg) |
+
+## 五分钟试跑
+
+在 macOS 或 Linux 使用 Python 3.11+ 和支持 FTS5 trigram 的 SQLite。第一条命令用临时目录演示导入、回执、关键词检索、原消息关联和重复导入去重。无需登录微信、配置密钥或下载模型。
+
+```sh
+python3 -B contextctl.py demo
+python3 -B -m unittest discover -s tests
+```
+
+预期看到 4 个命中片段、原文关联验证通过，第二次导入新增 0 条。结果来自 [5 条虚构样本](examples/sample.jsonl)。
+
+| 我想做什么 | 配置与代码 |
+| --- | --- |
+| 微信只读采集、导出文件导入、按月增量 | [接入说明](docs/connectors.md) · [采集端](src/sync.py) · [格式适配](src/ingest.py) |
+| 把微信、会议、录音、助手会话和作品放到一条时间线上 | [跨来源查询](contextctl.py) · [原文库](src/library.py) · [QMD 向量](src/vector.mjs) |
+| 编译 iPhone 应用、Web 和录音后端 | [重建指南](docs/recording.md) · [Jarvis 源码](src/recording) · [固定上游的组装脚本](deploy/assemble.py) |
+| 接入声纹、地点、截图、提醒和手表 | [服务端模块](src/recording/server/alldayrec) · [Apple 扩展](src/recording/apple) · [可选目标脚本](deploy/apple.rb) |
+| 用语音问 AI 或确认任务 | [语音问答](src/recording/server/alldayrec/quick_ask.py) · [动作预览与确认](src/recording/server/alldayrec/jarvis_actions.py) |
+| 配置双机、飞书、主动判断和夜间复盘 | [运行手册](docs/operations.md) · [参数模板](config.example.json) · [调度](src/cadence.py) · [复盘](src/reflect.py) |
+
+**接入前请先区分三件事。** 单机演示完全离线。微信实时读取依赖已授权且符合接口约定的 live 读端，也可导入已有文件。手机与录音服务需要按版本拉取上游源码，使用你自己的服务器地址和签名。默认不启用聊天自动推送。
 
 ## 数据从哪里来
 
@@ -53,4 +75,8 @@
 
 这里的「本地优先」指原始档案与向量计算留在自有设备。若允许外部推理，经过筛选的文字仍会离开设备，部署时应明确告知使用者。录音、归档和对外发送分别授权。
 
-本仓库只含架构文档和可编辑的 SVG 图。文中场景为虚构示例，不提供运行数据、可执行服务或部署配置。
+## 代码和数据边界
+
+这里发布 Jarvis 的定制源码、重建脚本、可复用配置和合成测试。原始聊天、真实录音、账号标识、位置、模型文件、设备签名、访问凭证和服务器地址都应留在部署者自己的设备上。
+
+上游 AllDayRec 的改动随附 [MIT 声明](src/recording/LICENSE.upstream)。其余外部依赖和模型分别遵循各自的使用条款。

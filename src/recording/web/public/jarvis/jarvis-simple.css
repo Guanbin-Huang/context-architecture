@@ -1,0 +1,503 @@
+html.jarvis-simple {
+  --paper: #faf9f6;
+  --ink: #1b1919;
+  --sub: #746f6b;
+  --chip: #0000000c;
+  --bg: var(--paper);
+  --surface: var(--paper);
+  --fg: var(--ink);
+  --accent: var(--ink);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  html.jarvis-simple {
+    --paper: #000;
+    --ink: #f8f7f5;
+    --sub: #b1aaa6;
+    --chip: #ffffff15;
+    color-scheme: dark;
+  }
+}
+html.jarvis-simple,
+html.jarvis-simple body,
+html.jarvis-simple #app,
+html.jarvis-simple #app main,
+html.jarvis-simple #app header {
+  background: var(--paper) !important;
+  color: var(--ink);
+  box-shadow: none;
+  border: none;
+}
+.jarvis-simple #app header {
+  transform: none !important;
+  position: relative;
+  z-index: 1;
+  max-width: 720px;
+  margin: auto;
+}
+.jarvis-simple #app .head {
+  height: 46vh;
+  height: 46svh;
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: 0 0 8px;
+}
+.jarvis-simple .head > :not(.js-mode, .j-box, .js-wave, .j-meta),
+.jarvis-simple #app .jump,
+.jarvis-simple #app .idle,
+.jarvis-simple #app .side {
+  display: none !important;
+}
+.jarvis-simple #app .head .js-mode,
+.jarvis-simple #app .head .j-box {
+  position: absolute;
+  top: 12px;
+  bottom: auto;
+  right: 2px;
+  color: var(--ink);
+  background: var(--chip);
+  height: 34px;
+  min-height: 34px;
+  padding: 0 15px;
+  font:
+    500 13px/34px -apple-system,
+    sans-serif;
+  border: 0;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.jarvis-simple #app .head .j-box {
+  left: 2px;
+  right: auto;
+  padding: 0 5px;
+  font-size: 17px;
+  font-weight: 650;
+  background: transparent;
+}
+.jarvis-simple #app .head .j-meta {
+  color: var(--sub) !important;
+  font-size: 13px !important;
+  letter-spacing: 0.035em;
+}
+.jarvis-simple #app .js-wave {
+  position: absolute;
+  width: min(78vw, 350px);
+  height: 55%;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jarvis-simple.js-listening .js-wave {
+    animation: jarvis-breathe 3.6s ease-in-out infinite alternate;
+  }
+}
+@keyframes jarvis-breathe {
+  0% {
+    transform: translate(-50%, -50%) scaleY(0.56);
+  }
+  100% {
+    transform: translate(-50%, -50%) scaleY(1.1);
+  }
+}
+.jarvis-simple #app main {
+  max-width: 660px;
+  margin: auto;
+  padding: 0 24px 32px;
+  display: block;
+}
+.jarvis-simple #app .caps .row[data-start] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+.jarvis-simple #app .caps .row .text {
+  order: -1;
+  text-align: center;
+  line-height: 1.58;
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 520;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  margin-bottom: 4px;
+}
+.jarvis-simple #app .caps .row .t,
+.jarvis-simple #app .caps .row .spk,
+.jarvis-simple #app .caps .row .j-ask {
+  position: static;
+  color: var(--sub);
+  background: none;
+  padding: 0;
+  font-size: 13px;
+  line-height: 24px;
+  min-height: 26px;
+  max-width: 100%;
+}
+.jarvis-simple #app .caps .row .spk {
+  position: relative;
+}
+.jarvis-simple #app .caps .row .spk > :first-child,
+.jarvis-simple #app .caps .row .rp-place,
+.jarvis-simple #app .caps .row .j-ask:after {
+  display: none !important;
+}
+.jarvis-simple #app .caps .row .j-ask {
+  background: var(--chip);
+  color: var(--ink);
+  border-radius: 22px;
+  padding: 5px 17px;
+  margin-top: 8px;
+}
+.jarvis-simple .caps:empty:after {
+  display: block;
+  content: "等待新字幕";
+  text-align: center;
+  color: var(--sub);
+  padding: 16px;
+}
+.jarvis-simple #app .head {
+  height: 37svh;
+  min-height: 195px;
+}
+.jarvis-simple #app .caps .row[data-start] {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  min-height: 0;
+  padding: 7px 0;
+}
+.jarvis-simple #app .caps .row[data-start] .spk,
+.jarvis-simple #app .caps .row[data-start] .rp-place {
+  display: none !important;
+}
+.jarvis-simple #app .caps .row[data-start] .text {
+  flex: 0 0 100%;
+  display: block;
+  max-width: 100%;
+  font-size: 20px;
+  letter-spacing: 0.01em;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+.jarvis-simple #app .caps .row[data-start]:has(~ .row) .text {
+  color: var(--sub);
+  font-size: 15px;
+  font-weight: 400;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0;
+}
+.jarvis-simple #app .caps .row[data-start]:has(~ .row) > :not(.text) {
+  display: none !important;
+}
+.jarvis-simple #app .caps .row[data-start] .t {
+  width: auto;
+  flex: none;
+  align-self: center;
+  min-height: 36px;
+  justify-content: center;
+}
+.jarvis-simple #app .caps .row[data-start] .j-ask {
+  margin: 0;
+  min-height: 36px;
+}
+.js-recap[hidden] {
+  display: none !important;
+}
+.jarvis-simple .js-recap {
+  max-width: 470px;
+  margin: 20px auto 0;
+  border-top: 1px solid var(--chip);
+  padding-bottom: 24px;
+}
+.js-recap summary {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--sub);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 16px 1px;
+}
+.js-recap summary::-webkit-details-marker {
+  display: none;
+}
+.js-recap summary:after {
+  content: "＋";
+  font-weight: 400;
+}
+.js-recap[open] summary:after {
+  content: "−";
+}
+.js-recap-text {
+  white-space: pre-line;
+  line-height: 1.7;
+  font-size: 15px;
+  color: var(--ink);
+}
+html.in-app:not(.jarvis-simple) {
+  --bg: #faf9f6;
+  --surface: #fff;
+  --fg: #19191b;
+  --fg-2: #303033;
+  --muted: #716f6b;
+  --line: #e7e6e3;
+  --accent: #9b423a;
+  --accent-soft: #f5e8e5;
+  --radius: 16px;
+}
+html.in-app body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+html.in-app:not(.jarvis-simple) .card {
+  box-shadow: none;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+}
+html.in-app:not(.jarvis-simple) .j-recorder {
+  padding: 17px !important;
+}
+html.in-app:not(.jarvis-simple) .row .j-ask,
+html.in-app:not(.jarvis-simple) .j-box {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+  html.in-app:not(.jarvis-simple) {
+    --bg: #000;
+    --surface: #18181a;
+    --fg: #f7f7f8;
+    --fg-2: #ddd;
+    --muted: #aaa9ae;
+    --line: #29292d;
+    --accent: #eb968c;
+    --accent-soft: #351e1c;
+  }
+}
+.js-older {
+  display: block;
+  margin: 14px auto;
+  padding: 9px 18px;
+  border: none;
+  border-radius: 22px;
+  min-height: 40px;
+  color: var(--fg);
+  background: var(--accent-soft);
+  font-size: 14px;
+}
+.js-next {
+  margin-bottom: 68px;
+}
+.jarvis-simple .caps .gap,
+html:not(.jarvis-simple) .js-recap {
+  display: none !important;
+}
+html:not(.jarvis-simple) #app .caps .row.caption[data-start] {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+html:not(.jarvis-simple) #app .caps .row.caption .text {
+  font-size: 17px;
+  line-height: 1.6;
+}
+html:not(.jarvis-simple) .caps .row + .row > .rp-place:not(:focus) {
+  display: none !important;
+}
+html:not(.jarvis-simple) #app .caps .row.caption + .row.caption[data-start] {
+  grid-template-rows: auto 0 auto;
+}
+html:not(.jarvis-simple) .rows[data-v-bdf4439e] > .row[data-start],
+html.in-app main .item:has(> a.card) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 108px;
+}
+html #app .rowmenu .jv-ask-row {
+  color: var(--accent);
+  font-weight: 600;
+}
+#jarvis {
+  --j-blue: #ab493e !important;
+  --j-tint: #f7e9e6 !important;
+  --j-paper: #faf9f6 !important;
+  --j-ink: #1b1919 !important;
+  --j-dim: #716b67 !important;
+  --j-edge: #0001 !important;
+}
+@media (prefers-color-scheme: dark) {
+  #jarvis {
+    --j-blue: #cb665a !important;
+    --j-tint: #321e1c !important;
+    --j-paper: #151515 !important;
+    --j-ink: #fafafa !important;
+    --j-dim: #aaa !important;
+    --j-edge: #fff2 !important;
+  }
+}
+
+html:not(.jarvis-simple) .js-wave,
+.js-older[hidden] {
+  display: none !important;
+}
+html:not(.jarvis-simple) .head .js-mode {
+  position: absolute;
+  top: 5px;
+  right: 0;
+  font-size: 13px;
+  padding: 5px 12px;
+  color: var(--fg);
+  border: 1px solid #8884;
+  background: var(--surface);
+  border-radius: 18px;
+  z-index: 3;
+  min-height: 32px;
+}
+#voice-review .review-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0 0;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--fg-2);
+}
+#voice-review .review-pages button {
+  border: none;
+  font-size: 14px;
+  padding: 2px 7px;
+  min-height: 36px;
+}
+#voice-review .actions button {
+  font-size: 15px;
+  white-space: nowrap;
+}
+#voice-review audio {
+  margin: 10px 0 14px;
+}
+#voice-review .info {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#voice-review .eyebrow {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+#voice-review .choices button[aria-pressed="true"] {
+  font-weight: 600;
+}
+#voice-review [role="status"] {
+  min-height: 36px;
+}
+#voice-review {
+  padding: 20px;
+  border-radius: 26px;
+}
+#voice-review .primary:enabled {
+  background: var(--fg);
+  color: var(--surface);
+}
+#voice-review::backdrop {
+  background: #14141966;
+  backdrop-filter: none;
+}
+html.jv-rest .js-wave {
+  animation-play-state: paused !important;
+}
+html.jarvis-simple .caps:not(:has(.row[data-start])):before {
+  display: block;
+  content: "等待新字幕";
+  text-align: center;
+  color: var(--sub);
+  padding: 16px;
+}
+
+/* Keep older text light. Only the latest verified owner gets an inline correction button. */
+html.jarvis-simple
+  #app
+  .caps
+  .row[data-start]:not(:has(~ .row))
+  .spk.me.jp-hit:not([data-jp-name]),
+html.jarvis-simple
+  #app
+  .caps
+  .row[data-start]:not(:has(~ .row))
+  .spk.jp-hit[data-jp-name="我"] {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  gap: 5px;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+html.jarvis-simple
+  #app
+  .caps
+  .row[data-start]
+  .spk.jp-hit[data-jp-name="我"]:before {
+  color: var(--accent);
+}
+html.jarvis-simple #app .caps .row[data-start] .spk.jp-hit .jp-icon {
+  display: none !important;
+}
+
+html.jarvis-simple .caps:not(:has(.row[data-start])):before,
+.jarvis-simple .caps:empty:after {
+  display: none !important;
+  content: none;
+}
+#app .jv-wait[hidden],
+#app .pulse[hidden] {
+  display: none !important;
+}
+#app .jv-wait {
+  display: block;
+  margin: 12px auto;
+  padding: 14px;
+  color: var(--sub);
+  font: inherit;
+  font-size: 14px;
+  text-align: center;
+}
+#app button.jv-wait {
+  background: var(--chip);
+  border: 0;
+  border-radius: 24px;
+  color: var(--ink);
+}
+#app .js-mode,
+#app button.jv-wait,
+#jp-modal button {
+  touch-action: manipulation;
+}
+#app .js-mode:active,
+#app button.jv-wait:active,
+#jp-modal button:active {
+  opacity: 0.66;
+}
+html.jv-rest * {
+  animation-play-state: paused !important;
+}

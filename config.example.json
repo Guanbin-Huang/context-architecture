@@ -1,0 +1,35 @@
+{
+  "archive": {
+    "store_id": "",
+    "remote": "",
+    "fallback": "",
+    "remote_command": "jarvis-context",
+    "reserve_gib": 6,
+    "embedding_model": "",
+    "embedding_batch": 128
+  },
+  "wechat": {
+    "account": "",
+    "live_directory": "",
+    "active_seconds": 240,
+    "idle_seconds": 600,
+    "backfill_seconds": 80,
+    "overlap_seconds": 300,
+    "audit_hours": 48
+  },
+  "assistant": {
+    "enabled": false,
+    "device": "",
+    "transcript_db": "",
+    "model": "",
+    "allow_model": false,
+    "calendar": false,
+    "notify_self": false,
+    "recipient_digest": "",
+    "max_push": 6,
+    "daily_rounds": 38,
+    "quiet_start": 23,
+    "quiet_end": 8,
+    "topics": []
+  }
+}

@@ -1,0 +1,917 @@
+{
+  "@@locale": "zh",
+  "tabTimeline": "时间线",
+  "tabLive": "实时",
+  "tabPeople": "人物",
+  "tabMe": "我的",
+  "savedNextRecording": "已保存，下次开始录音时生效",
+  "saved": "已保存",
+  "noMicPermission": "没有麦克风权限",
+  "cannotStartRecording": "无法开始录音 {message}",
+  "@cannotStartRecording": {
+    "placeholders": {
+      "message": {}
+    }
+  },
+  "refresh": "刷新",
+  "settings": "设置",
+  "recorder": "录音设备",
+  "notSignedIn": "还没登录",
+  "deviceStatusAndMore": "设备状态与更多",
+  "deviceStatusAndMoreSub": "电量、存储卡、处理进度、接入 AI",
+  "upload": "上传",
+  "about": "关于",
+  "catchingUp": "补传中",
+  "notConnected": "未连接",
+  "connected": "已连接",
+  "stopping": "停止中",
+  "notRecording": "未在录音",
+  "statePaused": "已暂停 · {minutes} 分钟后继续",
+  "@statePaused": {
+    "placeholders": {
+      "minutes": {}
+    }
+  },
+  "stateCatchingUp": "补传中 · 还剩约 {time}",
+  "@stateCatchingUp": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "stateAway": "录音设备不在附近",
+  "stateAwaySince": "录音设备不在附近 · 上次 {time} 在线",
+  "@stateAwaySince": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "statePausedAway": "已暂停 · 不在附近",
+  "statePausedAwaySince": "已暂停 · 不在附近（上次 {time} 在线）",
+  "@statePausedAwaySince": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "awayHelp": "它照常录到自己的卡里，回到手机附近后自动补传",
+  "phoneMic": "手机麦克风",
+  "backlog": "待补传",
+  "allSynced": "已同步",
+  "aboutTime": "约 {time}",
+  "@aboutTime": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "signal": "信号",
+  "signalStrong": "强",
+  "signalFair": "中",
+  "signalWeak": "弱",
+  "deviceDetails": "设备详情",
+  "starting": "正在启动",
+  "piecesPending": "待传 {count} 块",
+  "@piecesPending": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "waitingLastPieces": "等最后 {count} 块传完",
+  "@waitingLastPieces": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "uploadingLeftover": "正在补传 {count} 块",
+  "@uploadingLeftover": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "recordingError": "录音错误 {error}",
+  "@recordingError": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "interruptedRecovered": "{time} 被系统中断过，已恢复",
+  "@interruptedRecovered": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "stop": "停止",
+  "startRecording": "开始录音",
+  "emptyNotSignedIn": "扫码登录或填好 Token 后显示",
+  "goToSettings": "去设置",
+  "pageLoadFailed": "加载失败，点重试",
+  "unbindTitle": "解除绑定 {name}？",
+  "@unbindTitle": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "unbindLinkedBody": "录音设备会忘掉所有手机、停止录音（卡上的录音已取回）。这台手机改用手机麦克风。",
+  "unbindAwayBody": "录音设备不在附近：只在这台手机上解除，它自己还记着绑定、会继续录音。以后可以在添加时强制绑定。",
+  "unbindIosForget": "iPhone 自己的配对记录 App 删不掉：之后到 设置 › 蓝牙 › {name} › 忽略此设备；以后要在这台 iPhone 上再绑定它，必须先忽略。",
+  "@unbindIosForget": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "cancel": "取消",
+  "unbind": "解除绑定",
+  "connectedCatchingUp": "已连接 · 补传中",
+  "syncing": "同步中",
+  "connecting": "连接中",
+  "cardFreeOf": "可用，共 {total}",
+  "@cardFreeOf": {
+    "placeholders": {
+      "total": {}
+    }
+  },
+  "addRecorder": "添加录音设备",
+  "addAgain": "重新添加",
+  "notBound": "未绑定",
+  "recorderUnboundHelp": "录音设备绑定到这台手机后开始录音：手机在附近时实时上传，不在时存进它的卡里，回来后在后台自动补传，实时上传照常。没绑定时它不录音，现在用的是手机麦克风。",
+  "kickedChip": "已被其他手机绑定",
+  "kickedHelp": "另一台手机绑定了这台录音设备，这台手机不再连它。要拿回来，就重新添加（原来那台手机会被顶掉）。",
+  "kickedIosForget": "重新添加前，先到 iPhone 设置 › 蓝牙 › {name} › 忽略此设备。",
+  "@kickedIosForget": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "recorderHelp": "录音设备开着就一直在录：手机在附近时实时上传，不在时存进它的卡里，回来后在后台自动补传，实时上传照常。需要时可以暂停。",
+  "pauseRecording": "暂停录音",
+  "pauseNeedsLink": "连上录音设备后可以暂停",
+  "pausedResumesIn": "已暂停，还剩 {minutes} 分钟，到时自动继续",
+  "@pausedResumesIn": {
+    "placeholders": {
+      "minutes": {}
+    }
+  },
+  "recordingNow": "正在录音",
+  "liveListening": "实时监听",
+  "listenOnPhone": "在这台手机上听",
+  "listenNeedsLink": "连上录音设备后可以听",
+  "listenHelp": "录音设备的声音直接在手机上播放，不经服务器，慢约半秒，离开 App 自动关闭。建议戴耳机，外放会被麦克风收回去",
+  "battery": "电量",
+  "card": "存储卡",
+  "offlineSync": "离线录音同步",
+  "fetchingCard": "正在取回卡上的录音",
+  "syncLiveHelp": "实时上传照常，卡上积压的录音在后台补传；补完前服务端定稿先停在积压处，初稿和实时分析照常",
+  "syncFirstHelp": "正在录的这段取完（还差 {left}）就开始实时上传，更早的录音之后在后台补传",
+  "@syncFirstHelp": {
+    "placeholders": {
+      "left": {}
+    }
+  },
+  "syncIdleHelp": "连上录音设备时在后台自动取回它离线录下的音频，不耽误实时上传",
+  "usbDiskMode": "U 盘模式",
+  "cardAsUsbDisk": "存储卡当 U 盘",
+  "usbDiskHelp": "录音设备插在电脑上时可用，约 20 秒后出现 OMI 盘；期间离线录音暂停",
+  "ejectFirst": "切回前先在电脑上推出 OMI 盘",
+  "deviceManagement": "设备管理",
+  "unbindAfterSync": "正在取回卡上的录音，取完再解除",
+  "unbindSub": "录音设备停止录音，这台手机改用手机麦克风",
+  "listenWaiting": "等录音设备的声音和对时……",
+  "listenTime": "时间",
+  "listenLevel": "电平",
+  "listenHum": "哼声",
+  "listenZeros": "全0",
+  "listenClipped": "满幅",
+  "listenLost": "丢失",
+  "listenDelay": "延迟",
+  "listenLegend": "每秒一行。电平、哼声（50 Hz 及谐波）：dBFS；全0：连续 10 ms 以上全是 0 的毫秒数（麦克风没数据）；满幅：削顶的样本数；丢失：蓝牙丢掉的毫秒数；延迟：从录音设备的麦克风到手机输出的毫秒数，其中 {queued} 是手机上的缓冲",
+  "@listenLegend": {
+    "placeholders": {
+      "queued": {}
+    }
+  },
+  "firmwareUpdate": "固件更新",
+  "downloadingFirmware": "正在下载固件",
+  "downloadFailed": "下载失败：{error}",
+  "@downloadFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "updateFirmware": "升级固件",
+  "unknown": "未知",
+  "modelMatches": "型号一致：{model}",
+  "@modelMatches": {
+    "placeholders": {
+      "model": {}
+    }
+  },
+  "modelMismatch": "型号不符：录音设备是 {model}，固件是 {firmwareModel}，不能升级",
+  "@modelMismatch": {
+    "placeholders": {
+      "model": {},
+      "firmwareModel": {}
+    }
+  },
+  "unplugUsbFirst": "先拔掉录音设备的 USB：插着 USB 升级会卡在擦除",
+  "keepBattery": "电量保持在 30% 以上",
+  "keepBatteryNow": "电量保持在 30% 以上（现在 {battery}%）",
+  "@keepBatteryNow": {
+    "placeholders": {
+      "battery": {}
+    }
+  },
+  "updateTakesMinutes": "升级要几分钟：手机放在录音设备旁边，别关 App；期间不录音也不同步",
+  "updateFailedHelp": "中途失败、录音设备不见了：插 USB 用 lr.sh flash 刷（升级模式下的录音设备换了地址，再点升级连不上）",
+  "startUpdate": "开始升级",
+  "seconds": "{seconds} 秒",
+  "@seconds": {
+    "placeholders": {
+      "seconds": {}
+    }
+  },
+  "minutesSeconds": "{minutes} 分 {seconds} 秒",
+  "@minutesSeconds": {
+    "placeholders": {
+      "minutes": {},
+      "seconds": {}
+    }
+  },
+  "checking": "检查中",
+  "updateAvailable": "有新版本",
+  "upToDate": "已是最新",
+  "noFirmware": "没有固件",
+  "version": "版本",
+  "currentVersion": "当前版本",
+  "versionNotKnownYet": "还不知道：连上录音设备后读取",
+  "latestVersion": "最新版本",
+  "releasedAt": "发布于 {when}",
+  "@releasedAt": {
+    "placeholders": {
+      "when": {}
+    }
+  },
+  "lookupFailed": "查不到：{error}",
+  "@lookupFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "askingServer": "正在查服务器",
+  "noFirmwareFor": "服务器上还没有 {model} 的固件",
+  "@noFirmwareFor": {
+    "placeholders": {
+      "model": {}
+    }
+  },
+  "lrP1UsbOnly": "LR-P1 只能插 USB 升级：lr.sh flash promicro（蓝牙升级中途一断，只能插 USB 救回）",
+  "updateToLatest": "升级到最新版本",
+  "alreadyLatest": "已是最新版本",
+  "changelog": "更新日志",
+  "noReleases": "还没有发布过的版本",
+  "tagLatest": "最新",
+  "tagCurrent": "当前",
+  "noNotes": "没有说明",
+  "recentUpdates": "最近的升级",
+  "noUpdates90Days": "最近 90 天没有升级过",
+  "succeeded": "成功",
+  "failed": "失败",
+  "noResult": "没有结果",
+  "took": "用时 {duration}",
+  "@took": {
+    "placeholders": {
+      "duration": {}
+    }
+  },
+  "serverNoTask": "服务端还没有 {device} 的处理任务",
+  "@serverNoTask": {
+    "placeholders": {
+      "device": {}
+    }
+  },
+  "serverStatusFailed": "取不到服务端状态：{error}",
+  "@serverStatusFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "hoursMinutes": "{hours} 小时 {minutes} 分",
+  "@hoursMinutes": {
+    "placeholders": {
+      "hours": {},
+      "minutes": {}
+    }
+  },
+  "minutes": "{minutes} 分钟",
+  "@minutes": {
+    "placeholders": {
+      "minutes": {}
+    }
+  },
+  "recordingUploading": "录音中，边录边传",
+  "uploading": "正在上传",
+  "waitingToUpload": "等待上传",
+  "allUploaded": "已全部上传",
+  "toUpload": "待传",
+  "pieces": "{count} 块",
+  "@pieces": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "noBacklog": "没有积压",
+  "pendingSub": "{size} · 最早录于 {when}",
+  "@pendingSub": {
+    "placeholders": {
+      "size": {},
+      "when": {}
+    }
+  },
+  "sentThisRun": "本次已传",
+  "sinceStart": "这次开机以来",
+  "uploadNow": "立即上传",
+  "serverProcessing": "服务端处理",
+  "loading": "加载中…",
+  "caughtUp": "已追上，录音都已转写",
+  "serverBehind": "还有 {span} 录音待处理 · 排队 {queued} 块",
+  "@serverBehind": {
+    "placeholders": {
+      "span": {},
+      "queued": {}
+    }
+  },
+  "finalsHeld": "定稿停在 {when}，等手机在后台补传卡里更早的录音{backlog}，补完再接着定稿；初稿和实时分析照常",
+  "@finalsHeld": {
+    "placeholders": {
+      "when": {},
+      "backlog": {}
+    }
+  },
+  "backlogLeft": "（还有 {size}）",
+  "@backlogLeft": {
+    "placeholders": {
+      "size": {}
+    }
+  },
+  "backlogLeftEta": "（还有 {size}，约 {eta}）",
+  "@backlogLeftEta": {
+    "placeholders": {
+      "size": {},
+      "eta": {}
+    }
+  },
+  "etaDone": "预计约 {span} 后完成",
+  "@etaDone": {
+    "placeholders": {
+      "span": {}
+    }
+  },
+  "received": "已收到",
+  "finalized": "已定稿",
+  "bindTitle": "绑定 {name}？",
+  "@bindTitle": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "bindForceBody": "它已经绑定了别的手机。绑定到这台手机后，原来的手机将无法再连接它。",
+  "forceBind": "强制绑定",
+  "allow": "允许",
+  "bluetoothOff": "蓝牙没有打开：打开后这里会开始找录音设备",
+  "permissions": "权限",
+  "permBluetooth": "蓝牙",
+  "permNearbyDevices": "附近的设备",
+  "permBluetoothWhy": "找到并连接录音设备",
+  "permNotifications": "通知",
+  "permNotificationsWhy": "后台连接录音设备时要显示一条通知",
+  "permBackground": "后台运行",
+  "permBackgroundWhy": "不受电池优化限制，录音设备才能整天连着",
+  "permXiaomi": "小米：锁定 App",
+  "xiaomiLockHow": "在最近任务里长按 AllDayRec → 锁定，一键清理和上滑清理就不会关掉它。再打开自启动，省电策略设为「无限制」。",
+  "xiaomiAutostart": "自启动",
+  "xiaomiPowerSaver": "省电策略",
+  "xiaomiDone": "我已设置",
+  "cleanedTitle": "刚才被系统清理关掉了",
+  "cleanedBody": "{time} 小米的清理把 AllDayRec 停了，断开的这段没录上。",
+  "@cleanedBody": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "gotIt": "知道了",
+  "addRecorderHelp": "打开录音设备（插上充电线即可）。没绑定的录音设备蓝灯慢闪，名字印在它身上，或看标着「最近」的那台。",
+  "searchingNearby": "正在找附近的录音设备…",
+  "signalNear": "就在旁边",
+  "signalMid": "附近",
+  "signalFar": "较远",
+  "signalLost": "信号弱，暂时找不到",
+  "busyOtherPhone": "正连着其他手机：先在那台手机上解除绑定，或关掉它的蓝牙",
+  "boundOtherPhone": "已绑定其他手机",
+  "oldFirmware": "旧固件，状态未知",
+  "bind": "绑定",
+  "nearest": "最近",
+  "server": "服务器",
+  "serverAddress": "地址",
+  "serverHint": "http://100.x.y.z:8770 或 https://your.server",
+  "scanToSignIn": "扫码登录",
+  "deviceName": "设备名",
+  "deviceNameHelp": "取自系统设置里的手机名称；BLE 录音硬件的音频按硬件名上传",
+  "recordingSection": "录音",
+  "keepRecordings": "本地保留录音",
+  "keepRecordingsIos": "上传后存到「文件」App › 我的 iPhone › AllDayRec › recordings › 日期",
+  "keepRecordingsAndroid": "上传后存到 Android/data/{dir}/files/recordings/日期/",
+  "@keepRecordingsAndroid": {
+    "placeholders": {
+      "dir": {}
+    }
+  },
+  "pieceLength": "切片长度（服务端下发）",
+  "piecesIos": "前台 {foreground} 秒 · 后台 {background} 秒",
+  "@piecesIos": {
+    "placeholders": {
+      "foreground": {},
+      "background": {}
+    }
+  },
+  "piecesAndroid": "前台 {foreground} 秒 · 后台 {background} 秒 · 熄屏 {screenOff} 秒",
+  "@piecesAndroid": {
+    "placeholders": {
+      "foreground": {},
+      "background": {},
+      "screenOff": {}
+    }
+  },
+  "save": "保存",
+  "notSignInQr": "不是登录二维码，请在网页的「连接手机」里扫",
+  "pickFromAlbum": "从相册选择",
+  "noQrInPhoto": "图片里没找到二维码",
+  "onBattery": "用电池",
+  "charging": "充电中",
+  "charged": "已充满",
+  "caseBattery": "充电仓 {percent}%",
+  "@caseBattery": {
+    "placeholders": {
+      "percent": {}
+    }
+  },
+  "cardFullTile": "已满",
+  "cardFullSub": "离线录音已停止",
+  "cardUsbTile": "U 盘中",
+  "cardUsbSub": "离线录音暂停",
+  "cardNoneTile": "没插卡",
+  "cardNoneSub": "没插卡或没插好：只能实时上传，手机不在旁边时录不下来",
+  "cardErrorTile": "出错",
+  "cardErrorSub": "重插或换一张卡；实时上传照常",
+  "cardBlankTile": "未格式化",
+  "cardBlankSub": "卡上没有录音设备能用的 FAT32 或 exFAT 文件系统（全新的空白卡，或者 ext4、NTFS 的卡），下面可以格式化；在那之前只能实时上传",
+  "cardForeignTile": "无法识别",
+  "cardForeignSub": "卡上有分区或文件系统，录音设备却用不了（比如在 Mac 上抹成了 GUID 分区表，或者文件系统坏了），卡上可能还有内容。请把卡接到电脑上，先备份，再格式化成 FAT32 或 exFAT（用 MBR 分区方案，或者不分区）；在那之前只能实时上传",
+  "cardFormattingTile": "格式化中",
+  "formatCard": "格式化存储卡",
+  "formatCardTitle": "格式化存储卡？",
+  "formatCardBody": "卡上原有的内容会全部清空，没法恢复。\n\n容量 {size}，格式化成 {fs}，约需几十秒；期间录音只走实时上传，请让手机待在录音设备旁边。{fs, select, FAT32{\n\n电脑认 FAT32；不过用录音设备的 U 盘模式接 Mac 时，32 GB 的 FAT32 卡可能挂不上。} other{}}",
+  "@formatCardBody": {"placeholders": {"size": {"type": "String"}, "fs": {"type": "String"}}},
+  "formatCardGo": "清空并格式化",
+  "formatCardWait": "正在格式化，约需几十秒，请让手机待在录音设备旁边",
+  "formatCardDone": "格式化完成，容量 {size}。录音设备已开始往卡上录音。",
+  "@formatCardDone": {"placeholders": {"size": {"type": "String"}}},
+  "formatFailHasFs": "没有格式化：卡上现在有文件系统或分区，卡上的内容都还在。",
+  "formatFailChanged": "没有格式化：录音设备里的卡换过了。请再看一眼卡的容量，重新点格式化。",
+  "formatFailNoCard": "没有格式化：录音设备读不到卡。请把卡拔出来重新插好再试。",
+  "formatFailWrite": "格式化没有成功：卡写不进去，可能坏了。请换一张卡。",
+  "formatFailNoAnswer": "录音设备没有回应，可能断开了。等它重新连上后看存储卡状态：显示“未格式化”就再试一次。",
+  "ok": "知道了",
+  "advBattery": "电池 {volts} V",
+  "@advBattery": {
+    "placeholders": {
+      "volts": {}
+    }
+  },
+  "advCardOk": "卡正常",
+  "advCardFull": "卡满",
+  "advCardError": "卡出错",
+  "allowInstalls": "在打开的设置里允许安装未知应用，回来再点这里",
+  "cannotOpenInstaller": "没法打开安装界面：{error}",
+  "@cannotOpenInstaller": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "downloadFailedRetry": "下载失败：{error}，点这里重试",
+  "@downloadFailedRetry": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "downloadingApp": "正在下载新版本 {version} · {done} / {total} MB",
+  "@downloadingApp": {
+    "placeholders": {
+      "version": {},
+      "done": {},
+      "total": {}
+    }
+  },
+  "waitingForNetwork": "等待网络，连上后自动继续",
+  "appUpdate": "有新版本 {version}{size}，点这里更新",
+  "@appUpdate": {
+    "placeholders": {
+      "version": {},
+      "size": {}
+    }
+  },
+  "appUpdateSize": "（{mb} MB）",
+  "@appUpdateSize": {
+    "placeholders": {
+      "mb": {}
+    }
+  },
+  "notToday": "今天不再提示",
+  "checkUpdate": "检查更新",
+  "update": "更新",
+  "updateNewer": "有新版本 {version}{size}，当前是 {mine}",
+  "@updateNewer": {
+    "placeholders": {
+      "version": {},
+      "size": {},
+      "mine": {}
+    }
+  },
+  "appUpToDate": "已是最新版本 {version}",
+  "@appUpToDate": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "updateUnauthorized": "服务器不认这次登录（401）：重新扫码登录后再试",
+  "updateNoApk": "服务器上还没有安卓安装包",
+  "updateOffline": "连不上服务器，检查网络后再试（{error}）",
+  "@updateOffline": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "updateCheckFailed": "检查失败：{error}",
+  "@updateCheckFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "iosUpdateHow": "当前版本 {version}。iPhone 版在 App Store 更新",
+  "@iosUpdateHow": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "storeUpdateHow": "当前版本 {version}。这个版本在你安装它的应用商店更新",
+  "@storeUpdateHow": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "resume": "继续",
+  "pause15Min": "暂停 15 分钟",
+  "oneHour": "1 小时",
+  "pause1Hour": "暂停 1 小时",
+  "linkScanning": "正在找录音设备",
+  "linkScanningName": "正在找 {name}",
+  "@linkScanningName": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "linkBluetoothOff": "蓝牙已关闭",
+  "linkNoPermission": "没有蓝牙权限：在 设置 › AllDayRec 里允许蓝牙",
+  "linkUnbound": "未绑定录音设备",
+  "linkKicked": "已被其他手机绑定：在「录音设备」页重新添加",
+  "linkElsewhere": "{name} 正连着其他手机",
+  "@linkElsewhere": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "linkBluetoothNotOn": "蓝牙未打开，{s} 秒后重试",
+  "@linkBluetoothNotOn": {
+    "placeholders": {
+      "s": {}
+    }
+  },
+  "linkScanFailed": "扫描失败 {err}，{s} 秒后重试",
+  "@linkScanFailed": {
+    "placeholders": {
+      "err": {},
+      "s": {}
+    }
+  },
+  "linkConnectFailed": "连接失败，{s} 秒后重试",
+  "@linkConnectFailed": {
+    "placeholders": {
+      "s": {}
+    }
+  },
+  "linkAway": "录音设备不在附近，它在离线录音，回来后自动补传",
+  "linkAwaySince": "录音设备不在附近，它在离线录音（最后连接 {time}），回来后自动补传",
+  "@linkAwaySince": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "linkConnecting": "正在连接录音设备",
+  "linkStalePairing": "这台 iPhone 还留着与 {name} 的旧配对：到 设置 › 蓝牙 › {name} › 忽略此设备，再回来（30 秒后自动重试）",
+  "@linkStalePairing": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "linkMtu": "已连接，协商包长",
+  "linkPairing": "正在配对",
+  "linkPairingDialog": "正在配对：在弹出的对话框里点「配对」",
+  "linkEncrypting": "正在建立加密连接",
+  "linkPairingFailed": "配对没有完成，30 秒后重试",
+  "linkServices": "读取设备服务",
+  "linkClock": "给设备对时",
+  "linkStatus": "读取设备状态",
+  "linkForgetOthers": "让录音设备忘掉其他手机",
+  "linkJoining": "正在接上实时",
+  "linkConnected": "已连接 · 实时上传",
+  "linkBeanIdle": "贾维斯已连上 · 没在录音",
+  "linkBeanWifi": "Wi-Fi 快传中",
+  "beanFeishuBound": "已绑定厂商 App",
+  "beanFeishuNotBound": "未绑定厂商 App",
+  "beanRecorderHelp": "按录音豆的实体键开始录音，再按一次停止。蓝牙重连、重开 Jarvis 或结束快传后都不会自动开录。录音时可看实时字幕，停录后仍会补传。Mac mini 收全的录音会从录音豆上删除。",
+  "beanFetching": "正在取回贾维斯里的录音",
+  "beanSyncHelp": "贾维斯没在录音时，取回它录下而这台手机还没有的部分",
+  "beanUnbindSub": "这台手机不再连它，改用手机麦克风；贾维斯本身什么也不改",
+  "beanWifi": "Wi‑Fi 快传",
+  "beanWifiSub": "贾维斯没在录音时可用：让它开热点，手机连上去快速取回还没有的录音，取完回到蓝牙。手机会问要不要加入它的网络；期间留在这个页面",
+  "beanWifiRecording": "贾维斯正在录音：先在贾维斯上停录，再点 Wi‑Fi 快传",
+  "beanWifiAsked": "已请求 Wi‑Fi 快传，当前传输停下后开始",
+  "beanWifiAskedVpn": "已请求 Wi‑Fi 快传。检测到 VPN，快传可能失败，可临时关闭",
+  "beanWifiPermission": "Wi‑Fi 快传要「附近的设备」权限：允许后再点一次（拒绝过的话到系统设置里打开）",
+  "beanWifiLowBattery": "上次 Wi‑Fi 快传没开始：贾维斯电量 {battery}%，低于 30% 时它不开热点；充到 30% 以上再点",
+  "@beanWifiLowBattery": {
+    "placeholders": {
+      "battery": {}
+    }
+  },
+  "beanWifiGone": "上次 Wi‑Fi 快传没开始：贾维斯断开了；连回来后再点一次",
+  "beanWifiNoHotspot": "上次 Wi‑Fi 快传没成：没等到贾维斯的热点，已接着用蓝牙",
+  "beanWifiNoBle": "上次 Wi‑Fi 快传停在等蓝牙：贾维斯 3 分钟没连回来。请把贾维斯放到手机旁并确认它开着；另一台手机连着它的话，先关掉那台的蓝牙。连回后会接着用蓝牙同步",
+  "beanWifiDenied": "上次 Wi‑Fi 快传没成：手机问要不要加入贾维斯的网络时点了取消",
+  "beanWifiUnavailable": "上次 Wi‑Fi 快传没成：手机问要不要加入贾维斯的网络时点了取消，或没找到贾维斯的热点；已回到蓝牙，可以再点一次",
+  "beanWifiBackground": "上次 Wi‑Fi 快传没成：App 不在前台，手机不让加入热点；快传期间留在这个页面",
+  "beanWifiLeft": "Jarvis 进入后台，快传已结束。蓝牙重连后会继续同步。需要录音时，请按录音豆的实体键。",
+  "beanWifiNoJoin": "上次 Wi‑Fi 快传没成：手机试了 4 次都没连上贾维斯的热点，已回到蓝牙，可以再点一次",
+  "beanWifiJoinLate": "上次 Wi‑Fi 快传没成：系统问要不要加入时点晚了，贾维斯换了 3 次新热点也没加入；已回到蓝牙。再点一次，弹框出来就马上点「加入」",
+  "beanWifiNoAsk": "上次 Wi‑Fi 快传没成：iPhone 没问要不要加入，也没连上贾维斯的热点；已回到蓝牙。到设置 → Wi‑Fi 里关掉再打开，再点一次",
+  "beanWifiNoSocket": "上次 Wi‑Fi 快传没成：手机连上了贾维斯的热点，但连不上贾维斯；开着 VPN 的话先关掉再试",
+  "beanWifiNoAnswer": "上次 Wi‑Fi 快传没成：贾维斯没回应传输请求，已回到蓝牙",
+  "beanWifiBusy": "上次 Wi‑Fi 快传没成：贾维斯一直说在忙，没开始传，已回到蓝牙",
+  "beanWifiNoUnits": "上次 Wi‑Fi 快传没成：贾维斯应了传输请求，但 30 s 没发来录音，已回到蓝牙",
+  "beanWifiJoinTimeout": "上次 Wi‑Fi 快传没成：手机问要不要加入贾维斯的热点，2 分钟没人答复，已回到蓝牙",
+  "beanWifiFailed": "上次 Wi‑Fi 快传没成（{detail}），已回到蓝牙",
+  "@beanWifiFailed": {
+    "placeholders": {
+      "detail": {}
+    }
+  },
+  "wifiStepAsked": "正在准备 Wi‑Fi 快传…",
+  "wifiStepHotspot": "正在让贾维斯开热点…",
+  "wifiStepJoin": "正在加入贾维斯的 Wi‑Fi（请在系统弹窗点加入）…",
+  "wifiStepJoinAgain": "正在加入贾维斯的 Wi‑Fi…（第 {n} 次）",
+  "@wifiStepJoinAgain": {
+    "placeholders": {
+      "n": {}
+    }
+  },
+  "wifiStepSocket": "正在连接贾维斯…",
+  "wifiStepSocketAgain": "正在连接贾维斯…（第 {n} 次）",
+  "@wifiStepSocketAgain": {
+    "placeholders": {
+      "n": {}
+    }
+  },
+  "wifiStepTransfer": "正在传输",
+  "wifiStepBack": "正在连回蓝牙…",
+  "wifiStepReopen": "正在让贾维斯换个新热点（第 {n}/{total} 次），系统问要不要加入时请马上点「加入」…",
+  "@wifiStepReopen": {
+    "placeholders": {
+      "n": {},
+      "total": {}
+    }
+  },
+  "wifiStepReopened": "第 {n} 次重开",
+  "@wifiStepReopened": {
+    "placeholders": {
+      "n": {}
+    }
+  },
+  "wifiStepOf": "第 {n}/{total} 步",
+  "@wifiStepOf": {
+    "placeholders": {
+      "n": {},
+      "total": {}
+    }
+  },
+  "wifiEndAll": "传完了：{audio}录音，用时 {took}",
+  "@wifiEndAll": {
+    "placeholders": {
+      "audio": {},
+      "took": {}
+    }
+  },
+  "wifiEndPart": "停在半路：取回 {audio}录音，用时 {took}；剩下的由蓝牙接着取",
+  "@wifiEndPart": {
+    "placeholders": {
+      "audio": {},
+      "took": {}
+    }
+  },
+  "wifiEndReopens": "热点重开了 {n} 次：Wi‑Fi 传了 {audio}录音，用时 {took}；剩下的改用蓝牙",
+  "@wifiEndReopens": {
+    "placeholders": {
+      "n": {},
+      "audio": {},
+      "took": {}
+    }
+  },
+  "wifiEndNone": "录音都在手机上了，不用快传",
+  "wifiEndFail": "Wi‑Fi 快传没成，已回到蓝牙",
+  "beanUnbindAfterSync": "正在取回贾维斯里的录音，取完再解除",
+  "beanUnbindBody": "只是这台手机忘掉贾维斯、改用手机麦克风。贾维斯本身什么也不改：按键照样录音，厂商 App 照常能连。还没取回的录音留在贾维斯里。",
+  "linkError": "录音设备出错：{detail}",
+  "@linkError": {
+    "placeholders": {
+      "detail": {}
+    }
+  },
+  "lastSynced": "{time} 补传录音设备的录音 {kb} KB",
+  "@lastSynced": {
+    "placeholders": {
+      "time": {},
+      "kb": {}
+    }
+  },
+  "usbSwitchingOn": "正在切换到 U 盘模式",
+  "usbSwitchingOff": "正在切回录音",
+  "usbNoComputer": "录音设备没接在电脑的 USB 上",
+  "usbFailed": "切换失败 {err}",
+  "@usbFailed": {
+    "placeholders": {
+      "err": {}
+    }
+  },
+  "usbNotYetOn": "还没切到 U 盘模式（录音设备没有及时回应，卡慢时会晚一些；开关跟着录音设备的状态）",
+  "usbStillOn": "还在 U 盘模式（录音设备没有及时回应，卡慢时会晚一些；开关跟着录音设备的状态）",
+  "usbOn": "U 盘模式：电脑上出现 OMI 盘（约 20 秒）；用完先在电脑上推出，再切回",
+  "noteRejected": "服务端无法解码一块，已丢弃",
+  "noteUploadFailed": "上传失败 {detail}",
+  "@noteUploadFailed": {
+    "placeholders": {
+      "detail": {}
+    }
+  },
+  "noteUploadRefused": "上传被拒绝（{detail}），已暂停；没传的录音留在手机上。检查服务器地址，保存设置后马上重试，否则 30 分钟后自动再试",
+  "@noteUploadRefused": {
+    "placeholders": {
+      "detail": {}
+    }
+  },
+  "noteUploadUnauthorized": "上传被拒绝（{detail}）：登录已失效。重新扫码登录并保存后马上重试；没传的录音留在手机上",
+  "@noteUploadUnauthorized": {
+    "placeholders": {
+      "detail": {}
+    }
+  },
+  "noteEndFailed": "结束信号失败 {detail}",
+  "@noteEndFailed": {
+    "placeholders": {
+      "detail": {}
+    }
+  },
+  "noteArchiveFailed": "归档失败 {detail}",
+  "@noteArchiveFailed": {
+    "placeholders": {
+      "detail": {}
+    }
+  },
+  "noteKilled": "上次录音被系统终止，未传的 {count} 块正在补传，需要手动重新开始",
+  "@noteKilled": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "micInterrupted": "{time} 起被系统中断，等待恢复",
+  "@micInterrupted": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "micRouteFailed": "{time} 起没有录音：切换输入后恢复失败（{detail}），回到前台时重试",
+  "@micRouteFailed": {
+    "placeholders": {
+      "time": {},
+      "detail": {}
+    }
+  },
+  "micResumeFailed": "{time} 起没有录音：中断后恢复失败（{detail}），回到前台时重试",
+  "@micResumeFailed": {
+    "placeholders": {
+      "time": {},
+      "detail": {}
+    }
+  },
+  "dfuPreparing": "准备升级",
+  "dfuRebooting": "录音设备重启进入升级模式",
+  "dfuStarting": "开始升级",
+  "dfuProgress": "升级中 {pct}% · {kbps} KB/s",
+  "@dfuProgress": {
+    "placeholders": {
+      "pct": {},
+      "kbps": {}
+    }
+  },
+  "dfuDone": "升级完成，录音设备已重启",
+  "dfuAborted": "升级已取消",
+  "dfuFailed": "升级失败：{why}（录音设备还在就再试一次，不见了就插 USB 用 lr.sh flash 刷）",
+  "@dfuFailed": {
+    "placeholders": {
+      "why": {}
+    }
+  },
+  "dfuNoBluetooth": "蓝牙不可用",
+  "dfuUnknown": "这台 iPhone 不认识录音设备",
+  "dfuNoConnect": "连不上录音设备",
+  "dfuNoService": "录音设备上没有升级服务",
+  "dfuNoReboot": "录音设备没有重启",
+  "dfuRefused": "录音设备拒绝进入升级模式（{detail}）",
+  "@dfuRefused": {
+    "placeholders": {
+      "detail": {}
+    }
+  },
+  "dfuDropped": "录音设备断开了",
+  "dfuNoBootloader": "录音设备没有进入升级模式",
+  "errPermission": "允许蓝牙权限后再点开始",
+  "errNotStarted": "先开始录音，连上录音设备",
+  "errNotConnected": "录音设备没连上",
+  "errListen": "没法播放：{detail}",
+  "@errListen": {
+    "placeholders": {
+      "detail": {}
+    }
+  },
+  "errUpdating": "正在升级",
+  "errLinked": "录音设备的连接还没断开，稍后再试",
+  "errNoModel": "还没连上过录音设备，不知道它的型号",
+  "errModel": "这个固件是 {want} 的，录音设备是 {model}，不能刷",
+  "@errModel": {
+    "placeholders": {
+      "want": {},
+      "model": {}
+    }
+  },
+  "errSame": "录音设备已经是 {version}，不用再升级",
+  "@errSame": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "errSha256": "固件下载不完整，再试一次",
+  "errZip": "固件包打不开：{detail}",
+  "@errZip": {
+    "placeholders": {
+      "detail": {}
+    }
+  },
+  "beanBehind": "贾维斯上还有 {time}没传到手机",
+  "@beanBehind": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "beanHeldLive": "实时页开着，关掉后自动补",
+  "beanHeldRecording": "贾维斯停录后补",
+  "beanStuck": "有文件读不出来，明天再试",
+  "beanEta": "补完约 {time}",
+  "@beanEta": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "consentTitle": "开始之前",
+  "consentServer": "录音和运行日志只发到你自己填的服务器。",
+  "consentEngines": "这台服务器可能按它的配置，把音频交给语音识别服务、把文字交给大模型服务处理。",
+  "consentBackground": "开始录音后会一直录：App 在后台、锁屏时也在录，直到你停止。",
+  "consentPeople": "录音前请告知身边的人。",
+  "consentAgree": "同意并继续",
+  "privacyPolicy": "隐私政策",
+  "privacyPolicyUrl": "https://suyiiyii.github.io/alldayrec/reference/app-privacy.html",
+  "micDisclosureTitle": "用麦克风持续录音",
+  "micDisclosureBody": "AllDayRec 会用这台手机的麦克风持续录音：开始后一直录，App 在后台、锁屏时也在录，直到你停止。录音只发到你自己填的服务器。\n\n接下来系统会询问麦克风权限。",
+  "micDisclosureGo": "继续",
+  "notNow": "暂不",
+  "debugBanner": "调试中 · 口令 {token} · 端口 {port} · {until} 自动关闭",
+  "@debugBanner": {"placeholders": {"token": {"type": "String"}, "port": {"type": "int"}, "until": {"type": "String"}}},
+  "debugStop": "关闭",
+  "debugTitle": "打开调试接口？",
+  "debugBody": "电脑经 USB 连着这台手机时，电脑上的 Agent 可以操控 App 和贾维斯：读文件、开关热点、删贾维斯上的文件、解除绑定。只在这台手机本机上监听，要用屏幕上显示的口令；{hours} 小时后自动关闭。",
+  "@debugBody": {"placeholders": {"hours": {"type": "int"}}},
+  "debugTurnOn": "打开"
+}

@@ -1,0 +1,7 @@
+{
+  "source": "meeting",
+  "conversation": "example-review",
+  "title": "虚构的产品评审",
+  "array_path": ["segments"],
+  "fields": {"id":"segment_id", "author":"speaker", "at":"start", "text":"content"}
+}

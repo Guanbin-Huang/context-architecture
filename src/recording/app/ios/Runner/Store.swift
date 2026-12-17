@@ -1,0 +1,592 @@
+// The BLE recorder's record stream (firmware src/lr_store.h, reference client firmware/devkit/lr_sync.py), port of the
+// Android app's Store.kt: files of 'A' records (consecutive 10 ms Opus frames from `first`) and 'T' records (frame
+// `frame` was at the phone's `epochMs`), named boot << 16 | segment. A frame's wall time is its boot's nearest 'T' +
+// the frames since at the boot's rate (Store.bootRate, ~10 ms). Foundation only (UIKit for Awake, where there is one):
+// app/ios/StoreCheck runs it on a Mac and in CI (Linux).
+import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
+
+#if !canImport(ObjectiveC)
+/// Linux (StoreCheck in CI) has no autorelease pools: the body as is.
+func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows -> Result { try body() }
+#endif
+
+enum Store {
+  static let frameMs: Int64 = 10
+  /// bootRate's 'T' pairs: at least 20 min apart (a TIME comes up to ~20 ms either way, ~15 ppm on a pair), rates
+  /// within 300 ppm of 10 ms
+  static let rateMinFrames: Int64 = 120_000, rateMaxPpm = 300.0
+
+  /// A boot's ms per frame on the phone's clock (lr_sync.py boot_rate): the frame clock runs off the board's 32 MHz
+  /// crystal, up to ~90 ppm off. The median of its 'T' pairs' rates (each 'T' by frame and the first one rateMinFrames
+  /// after it), 10 until 3 pairs.
+  static func bootRate(_ ts: [(frame: Int64, epochMs: Int64)]) -> Double {
+    let s = ts.sorted { $0.frame != $1.frame ? $0.frame < $1.frame : $0.epochMs < $1.epochMs }
+    var r: [Double] = [], j = 0
+    for a in s {
+      while j < s.count && s[j].frame - a.frame < rateMinFrames { j += 1 }
+      if j == s.count { break }
+      let d = Double(s[j].epochMs - a.epochMs) / Double(s[j].frame - a.frame)
+      if abs(d - Double(frameMs)) <= Double(frameMs) * rateMaxPpm / 1e6 { r.append(d) }
+    }
+    if r.count < 3 { return Double(frameMs) }
+    r.sort()
+    let m = r.count / 2
+    return r.count % 2 == 1 ? r[m] : (r[m - 1] + r[m]) / 2
+  }
+
+  /// When `frame` was (lr_sync.py cur_time): the nearest 'T' + the frames since at the boot's rate, rounded half up.
+  static func at(_ ts: [(frame: Int64, epochMs: Int64)], _ frame: Int64, rate: Double? = nil) -> Int64 {
+    let near = ts.min { abs($0.frame - frame) < abs($1.frame - frame) }!
+    return near.epochMs + Int64((Double(frame - near.frame) * (rate ?? bootRate(ts)) + 0.5).rounded(.down))
+  }
+
+  static let oldPieceFrames = 6000  // a file the board has closed goes up in 60 s pieces
+
+  enum Rec {
+    case audio(first: Int64, frames: [Data])
+    case sync(frame: Int64, epochMs: Int64)
+  }
+
+  /// Little-endian unsigned integer of `n` bytes at `at`.
+  static func le(_ b: [UInt8], _ at: Int, _ n: Int) -> UInt64 { (0..<n).reduce(0) { $0 | UInt64(b[at + $1]) << (8 * $1) } }
+
+  static func le<T: FixedWidthInteger>(_ v: T) -> [UInt8] { withUnsafeBytes(of: v.littleEndian) { Array($0) } }
+
+  /// The board takes ACK (status byte 48 bit 0; firmware phone mode: it keeps what the phone acked off its card). Older
+  /// firmware has no such byte, and would take an ACK as a command that ends its READ: none is sent to it.
+  static func acks(_ status: [UInt8]) -> Bool { status.count > 48 && status[48] & 1 != 0 }
+
+  /// The board's PDM gain in force (status byte 53, int8 in 0.5 dB steps, 0 = 0x28: firmware lr_store.h), dB: sent as hw
+  /// mic_gain_db; nil: an older firmware (53 bytes).
+  static func micGainDb(_ status: [UInt8]) -> Double? { status.count > 53 ? Double(Int8(bitPattern: status[53])) / 2 : nil }
+
+  /// CTRL 0x08 ACK: the mirror has `f` up to `have`, all of it (of other files it says nothing).
+  static func ack(_ f: Int64, _ have: Int64) -> [UInt8] {
+    [8] + le(UInt32(truncatingIfNeeded: f)) + le(UInt32(truncatingIfNeeded: have))
+  }
+  static let ackEvery: TimeInterval = 5  // the board writes its RAM to the card after 8 s without one
+
+  /// The whole records of `d` and the offset each ends at (relative to `base`); a record cut short ends the list.
+  static func scan(_ d: Data, base: Int64 = 0) -> [(rec: Rec, end: Int64)] {
+    let b = [UInt8](d)
+    var out: [(rec: Rec, end: Int64)] = []
+    var i = 0
+    while i < b.count {
+      if b[i] == 0x41 && i + 6 <= b.count {  // 'A'
+        let n = Int(b[i + 1]), first = Int64(le(b, i + 2, 4))
+        var j = i + 6, frames: [Data] = []
+        for _ in 0..<n {
+          guard j < b.count, j + 1 + Int(b[j]) <= b.count else { return out }
+          frames.append(Data(b[(j + 1)..<(j + 1 + Int(b[j]))]))
+          j += 1 + Int(b[j])
+        }
+        i = j
+        out.append((.audio(first: first, frames: frames), base + Int64(i)))
+      } else if b[i] == 0x54 && i + 13 <= b.count {  // 'T'
+        out.append((.sync(frame: Int64(le(b, i + 1, 4)), epochMs: Int64(bitPattern: le(b, i + 5, 8))), base + Int64(i + 13)))
+        i += 13
+      } else {
+        return out
+      }
+    }
+    return out
+  }
+
+  /// Until when the live page counts as open after an upload's answer, from its `slice`: a minute on from `now` while
+  /// it says watched, else 0 (Uploader.watchedUntil, for BeanSync; the server's slices()).
+  static func watchedUntil(_ slice: [String: Any], now: Int64) -> Int64 { slice["watched"] as? Bool == true ? now + 60_000 : 0 }
+
+  /// 16 kHz Opus packets of `ms` each into one Ogg Opus file (RFC 7845), as Store.kt and web/src/lib/ogg.ts do:
+  /// pre-skip 0 (the board's encoder runs on across pieces), granule counting every frame from the piece's start. The
+  /// bean's (Bean.swift): 20 ms frames, stereo.
+  static func oggOpus(_ frames: [Data], frameMs ms: Int64 = frameMs, channels: UInt8 = 1) -> Data {
+    let serial = UInt32.random(in: 0...UInt32.max)
+    var head = Data("OpusHead".utf8)
+    for part in [[1, channels], le(UInt16(0)), le(UInt32(16000)), [0, 0, 0]] { head.append(contentsOf: part) }  // version, channels, pre-skip, rate, gain, mapping
+    var out = Ogg.page([head], flags: 2, granule: 0, serial: serial, seq: 0)
+    out += Ogg.page([Data("OpusTags".utf8) + Data(count: 8)], flags: 0, granule: 0, serial: serial, seq: 1)
+    var seq: UInt32 = 2
+    for i in stride(from: 0, to: frames.count, by: 50) {
+      let end = min(i + 50, frames.count)
+      out += Ogg.page(Array(frames[i..<end]), flags: end == frames.count ? 4 : 0, granule: Int64(end) * ms * 48, serial: serial, seq: seq)
+      seq += 1
+    }
+    return out
+  }
+}
+
+/// A value several threads read and one writes (a link's state for the app's page).
+@propertyWrapper final class Shared<T> {
+  private var v: T
+  private let l = NSLock()
+  init(wrappedValue: T) { v = wrappedValue }
+  var wrappedValue: T {
+    get { l.lock(); defer { l.unlock() }; return v }
+    set { l.lock(); v = newValue; l.unlock() }
+  }
+}
+
+/// Who keeps the screen on (iOS's idle timer off): the microphone's recording (Recorder), a bean's fast transfer
+/// (BeanSync.wifiStep). One set for both: the one ending leaves the screen on for the other.
+enum Awake {
+  private static var who: Set<String> = []
+  private static let l = NSLock()
+  static var on: Bool { l.lock(); defer { l.unlock() }; return !who.isEmpty }
+  static func hold(_ w: String, _ keep: Bool) {
+    l.lock()
+    if keep { who.insert(w) } else { who.remove(w) }
+    l.unlock()
+    #if canImport(UIKit)
+    DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = Awake.on }  // read on main: the last hold wins
+    #endif
+  }
+}
+
+/// One Ogg page (RFC 3533), for the microphone's pieces (OggOpus.swift) and the recorder's (Store.oggOpus).
+enum Ogg {
+  static func page(_ packets: [Data], flags: UInt8, granule: Int64, serial: UInt32, seq: UInt32) -> Data {
+    var lacing: [UInt8] = []
+    lacing.reserveCapacity(packets.count)
+    var payloadSize = 0
+    for p in packets {
+      var n = p.count
+      payloadSize += n
+      while true { lacing.append(UInt8(min(n, 255))); if n < 255 { break }; n -= 255 }
+    }
+    var out = Data(capacity: 27 + lacing.count + payloadSize)
+    out.append(contentsOf: "OggS".utf8)
+    for part in [[0, flags], Store.le(UInt64(granule)), Store.le(serial), Store.le(seq), Store.le(UInt32(0)), [UInt8(lacing.count)], lacing] {
+      out.append(contentsOf: part)
+    }
+    for p in packets { out.append(p) }
+    var c: UInt32 = 0
+    out.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+      let tables = crc4
+      let end = bytes.count & ~3  // the last 0...3 bytes use the original single-byte update
+      for i in stride(from: 0, to: end, by: 4) {
+        c ^= UInt32(bigEndian: bytes.loadUnaligned(fromByteOffset: i, as: UInt32.self))
+        c = tables[768 + Int(c >> 24)] ^ tables[512 + Int((c >> 16) & 255)]
+          ^ tables[256 + Int((c >> 8) & 255)] ^ tables[Int(c & 255)]
+      }
+      for b in bytes[end...] { c = (c << 8) ^ tables[Int((c >> 24) ^ UInt32(b))] }
+    }
+    out.replaceSubrange(22..<26, with: Store.le(c))
+    return out
+  }
+
+  // Slicing-by-4: each successive 256-entry table advances the CRC by one zero byte.
+  private static let crc4: [UInt32] = {
+    var table = [UInt32](repeating: 0, count: 4 * 256)
+    for i in 0..<256 {
+      var r = UInt32(i) << 24
+      for _ in 0..<8 { r = r & 0x8000_0000 != 0 ? (r << 1) ^ 0x04c1_1db7 : r << 1 }
+      table[i] = r
+    }
+    for i in 256..<table.count {
+      let r = table[i - 256]
+      table[i] = (r << 8) ^ table[Int(r >> 24)]
+    }
+    return table
+  }()
+}
+
+/// The recorder's files mirrored byte for byte in `dir` (<file>.BIN, as on its card), and how far each has become Ogg
+/// pieces for the upload queue. One thread uses it (the BLE session's). State in `dir`/state.txt, as Store.kt keeps it:
+///   F file closed size cut tscan finished piece,piece...   per file: closed (the stream goes on in another), its
+///                                 size on the card (-1: unknown), bytes turned into pieces, bytes scanned for 'T',
+///                                 all of it in pieces, the pieces written
+///   T clock frame epochMs                        the 'T' records seen; clock: the boot, or the file for boot 0 (no
+///                                                card to count boots: each such boot has its own files)
+///   C file cut [piece]                           a piece made since (or frames passed over): appended, see cut()
+///   U file                                       cut by noMore(), no LIST since: kept on the card (done())
+/// GET /api/coverage of a recorder (Mirror.pieces): which one, its first bind, and the spans [from, to) of its audio the
+/// server has.
+struct Coverage {
+  let device: String, bind: Int64, spans: [(Int64, Int64)]
+  static let marginMs: Int64 = 4000  // in from each end of what the server has: two phones' clocks apart (1–3 s)
+
+  /// The server has [a, b): it lies in one of its spans, marginMs in from both ends. At worst a piece at a span's end
+  /// goes up again; one the server lacks any of is never taken as had.
+  func has(_ a: Int64, _ b: Int64) -> Bool { spans.contains { $0.0 + Coverage.marginMs <= a && b <= $0.1 - Coverage.marginMs } }
+}
+
+final class Mirror {
+  static let listMax = 64
+
+  final class F {
+    var closed = false, size: Int64 = -1, cut: Int64 = 0, tscan: Int64 = 0, pieces: [String] = [], finished = false
+    var unsure = false
+    var foreign = false  // some of it recorded before the first bind (Coverage): not sent, so never deleted (done())
+  }
+
+  /// ms of closed files' audio pieces() did not write, the server having it or it being from before the first bind
+  /// (the app's log of a catch-up resets them), and the files of the first
+  var had: Int64 = 0, before: Int64 = 0
+  private(set) var served: Set<Int64> = []
+
+  private(set) var files: [Int64: F] = [:]
+  private var syncs: [Int64: [(frame: Int64, epochMs: Int64)]] = [:]
+  private let dir: URL, state: URL
+  private let fm = FileManager.default
+
+  init(_ dir: URL) {
+    self.dir = dir
+    state = dir.appendingPathComponent("state.txt")
+    try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    for l in ((try? String(contentsOf: state, encoding: .utf8)) ?? "").split(separator: "\n") {
+      let p = l.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+      if p[0] == "F", p.count >= 7, let f = Int64(p[1], radix: 16) {
+        let s = F()
+        s.closed = p[2] == "1"; s.size = Int64(p[3]) ?? -1; s.cut = Int64(p[4]) ?? 0; s.tscan = Int64(p[5]) ?? 0
+        s.finished = p[6] == "1"; s.pieces = p.count > 7 ? p[7].split(separator: ",").map(String.init) : []
+        files[f] = s
+      } else if p[0] == "T", p.count >= 4, let c = Int64(p[1], radix: 16), let fr = Int64(p[2]), let e = Int64(p[3]) {
+        syncs[c, default: []].append((fr, e))
+      } else if p[0] == "C", p.count >= 3, let f = Int64(p[1], radix: 16), let c = Int64(p[2]) {
+        let s = file(f)
+        s.cut = c
+        if p.count > 3 { s.pieces.append(p[3]) }
+      } else if p[0] == "U", p.count >= 2, let f = Int64(p[1], radix: 16) {
+        files[f]?.unsure = true
+      } else if p[0] == "N", p.count >= 2, let f = Int64(p[1], radix: 16) {
+        files[f]?.foreign = true
+      }
+    }
+  }
+
+  private static func hex(_ f: Int64) -> String {
+    let s = String(f, radix: 16, uppercase: true)
+    return String(repeating: "0", count: max(0, 8 - s.count)) + s
+  }
+
+  private func save() {
+    var t = ""
+    for f in files.keys.sorted() {
+      let s = files[f]!
+      t += "F \(Mirror.hex(f)) \(s.closed ? 1 : 0) \(s.size) \(s.cut) \(s.tscan) \(s.finished ? 1 : 0) \(s.pieces.joined(separator: ","))\n"
+      if s.unsure { t += "U \(Mirror.hex(f))\n" }
+      if s.foreign { t += "N \(Mirror.hex(f))\n" }
+    }
+    for (c, ts) in syncs { for x in ts { t += "T \(Mirror.hex(c)) \(x.frame) \(x.epochMs)\n" } }
+    try? Data(t.utf8).write(to: state, options: .atomic)
+  }
+
+  /// A piece made (`name`) or frames passed over: one line appended, not the whole state again. save() per piece wrote
+  /// every piece name of the open file each time: at 1 s pieces ~150 MB an hour, more the longer the file. The
+  /// next save() folds these lines in; tscan is not in them: a restart scans again from the saved one, finding the
+  /// same 'T' records.
+  private func cut(_ f: Int64, _ name: String?) {
+    guard let h = FileHandle(forWritingAtPath: state.path) else { return save() }  // no state yet
+    defer { try? h.close() }
+    _ = try? h.seekToEnd()
+    try? h.write(contentsOf: Data("C \(Mirror.hex(f)) \(files[f]!.cut)\(name.map { " \($0)" } ?? "")\n".utf8))
+  }
+
+  private func bin(_ f: Int64) -> URL { dir.appendingPathComponent("\(Mirror.hex(f)).BIN") }
+
+  func have(_ f: Int64) -> Int64 {
+    guard let h = FileHandle(forReadingAtPath: bin(f).path) else { return 0 }
+    defer { try? h.close() }
+    return Int64((try? h.seekToEnd()) ?? 0)
+  }
+
+  private func clock(_ f: Int64) -> Int64 { f >> 16 == 0 ? f : f >> 16 }
+
+  private func file(_ f: Int64) -> F {
+    if let s = files[f] { return s }
+    let s = F()
+    files[f] = s
+    return s
+  }
+
+  /// Bytes of file `f` at `off` (LIVE, or READ's DATA). Returns where a hole starts when they come after one (the
+  /// caller READs from there), nil when taken. Bytes the mirror has already are the same: skipped.
+  func put(_ f: Int64, _ off: Int64, _ b: Data) throws -> Int64? {
+    let s = file(f)
+    let h = have(f)
+    if off > h { return h }
+    if off + Int64(b.count) > h {
+      if !fm.fileExists(atPath: bin(f).path) { _ = fm.createFile(atPath: bin(f).path, contents: nil) }
+      guard let w = FileHandle(forWritingAtPath: bin(f).path) else { throw CocoaError(.fileWriteUnknown) }
+      defer { try? w.close() }
+      try w.seekToEnd()
+      try w.write(contentsOf: b.suffix(from: b.startIndex + Int(h - off)))
+    }
+    if s.finished && have(f) > h { s.finished = false }
+    return nil
+  }
+
+  /// What LIST says: files on the card with their sizes, and the one the stream goes on in (kept, listed or not). A
+  /// LIST gives at most listMax files (firmware list()), so only a shorter one says that a file it leaves out is no
+  /// longer on the card (deleted elsewhere, another card): closed at what the mirror has. One that `failed` (the card
+  /// could not be read: its files are still there) says nothing of the files it leaves out.
+  /// Returns the closed files whose size it changed: (file, was, now).
+  @discardableResult
+  func listed(_ card: [Int64: Int64], open: Int64, failed: Bool = false) -> [(Int64, Int64, Int64)] {
+    var changed: [(Int64, Int64, Int64)] = []
+    func size(_ f: Int64, _ s: F, _ n: Int64) {
+      if s.closed && s.size >= 0 && s.size != n { changed.append((f, s.size, n)) }
+      s.size = n
+      s.unsure = false
+    }
+    for (f, n) in card { let s = file(f); size(f, s, n); s.closed = f != open }
+    if open >= 0 { file(open).closed = false }
+    if !failed && card.count < Mirror.listMax {
+      for (f, s) in files where card[f] == nil && f != open { s.closed = true; size(f, s, have(f)) }
+    }
+    save()
+    return changed
+  }
+
+  /// Files with bytes on the card the mirror lacks: (file, from).
+  func missing() -> [(Int64, Int64)] { files.keys.sorted().filter { files[$0]!.size > have($0) }.map { ($0, have($0)) } }
+
+  /// A file whose card copy cannot give more (its READ ends where the mirror does): take what the mirror has. Returns the
+  /// size it had when that cut it. A card that fails READs may still hold the rest: not deleted (done()) until a LIST
+  /// says its size again.
+  @discardableResult
+  func noMore(_ f: Int64) -> Int64? {
+    guard let s = files[f], s.size > have(f) else { return nil }
+    let was = s.size
+    s.size = have(f)
+    s.unsure = true
+    save()
+    return was
+  }
+
+  private func bytes(_ f: Int64, _ from: Int64, max: Int? = nil) -> Data {
+    guard let h = FileHandle(forReadingAtPath: bin(f).path) else { return Data() }
+    defer { try? h.close() }
+    try? h.seek(toOffset: UInt64(from))
+    return (try? max.map { try h.read(upToCount: $0) ?? Data() } ?? h.readToEnd()) ?? Data()
+  }
+
+  /// Every 'T' record the mirror has: a later file may date an earlier one.
+  private func scanSyncs() {
+    for f in files.keys.sorted() where have(f) > files[f]!.tscan {
+      let s = files[f]!
+      for (r, end) in Store.scan(bytes(f, s.tscan), base: s.tscan) {
+        if case let .sync(frame, epochMs) = r, !(syncs[clock(f)] ?? []).contains(where: { $0.frame == frame }) {
+          syncs[clock(f), default: []].append((frame, epochMs))
+        }
+        s.tscan = end
+      }
+    }
+  }
+
+  /// Where the next piece of the files from `f0` on will start (unix ms), as pieces() will name it; nil when none of
+  /// them has a dated frame yet. A phone sending these ahead of older audio still on the card says so first.
+  func nextStart(from f0: Int64) -> Int64? {
+    scanSyncs()
+    for f in files.keys.sorted() where f >= f0 {
+      let s = files[f]!
+      guard !s.finished, let ts = syncs[clock(f)], !ts.isEmpty else { continue }
+      for (r, _) in Store.scan(bytes(f, s.cut, max: 8192), base: s.cut) {  // a record is at most 2.6 KB
+        if case let .audio(first, _) = r {
+          return Store.at(ts, first)
+        }
+      }
+    }
+    return nil
+  }
+
+  /// Turns what the mirror has into Ogg pieces in `out`, `start@tag.ogg`, `start` = the frame's boot's nearest 'T' +
+  /// the frames since at the boot's rate (Store.at). Pieces end at a gap in the frames, at `liveFrames` (the open file)
+  /// or 60 s (a closed one), and at the end of a closed file the mirror has whole; a file's last frames otherwise wait
+  /// for more. Frames of a boot with no 'T' yet wait for one; a file of a boot that is over (`boot` is the live one)
+  /// and never had one goes to `undated` once the mirror has it whole, as one Ogg of all its frames (its runs back to
+  /// back: no time to put them at anyway).
+  /// A closed file's piece the server has (`cover`, the owner 11-23: from the first bind on, whichever phone sent it) is
+  /// not written, nor one that ends before the first bind (not this account's: the file stays on the card). Without
+  /// `cover` (no answer) all are written; `wait`: the closed files wait for it.
+  /// Returns the number of pieces written.
+  func pieces(_ out: URL, _ undated: URL, tag: String, liveFrames: Int, boot: Int, cover: Coverage? = nil, wait: Bool = false) throws -> Int {
+    scanSyncs()
+    let cover = cover?.device == tag ? cover : nil  // another recorder's (a re-bind) never judges this one's
+    var n = 0
+    for f in files.keys.sorted() {
+      let s = files[f]!
+      if wait && s.closed { continue }
+      let whole = s.closed && s.size >= 0 && s.size <= have(f)
+      if s.finished || (have(f) <= s.cut && !whole) { continue }
+      let max = s.closed ? Store.oldPieceFrames : liveFrames
+      let ts = syncs[clock(f)] ?? []
+      let dead = f >> 16 == 0 ? whole : Int(f >> 16) < boot
+      if ts.isEmpty && !(dead && whole) { continue }  // waits for this boot's first 'T'
+      var first: Int64 = -1
+      var run: [Data] = []
+      var lost: [Data] = []  // frames that will never have a time
+      func emit(_ end: Int64) throws {
+        var piece: String?
+        if !run.isEmpty {
+          let at = ts.isEmpty ? 0 : Store.at(ts, first), to = ts.isEmpty ? 0 : Store.at(ts, first + Int64(run.count))
+          if ts.isEmpty {
+            lost += run
+          } else if s.closed, let cover, to <= cover.bind {
+            before += to - at
+            if !s.foreign { s.foreign = true; save() }  // before its cut moves past it: a kill then must not let it go
+          } else if s.closed, let cover, cover.has(at, to) {
+            had += to - at; served.insert(f)
+          } else {
+            let name = "\(at)@\(tag)"
+            let part = out.appendingPathComponent("\(name).part"), ogg = out.appendingPathComponent("\(name).ogg")
+            try Store.oggOpus(run).write(to: part)
+            try? fm.removeItem(at: ogg)  // the same piece again (a kill before the state was saved)
+            try fm.moveItem(at: part, to: ogg)
+            s.pieces.append(name)
+            piece = name
+            n += 1
+          }
+        }
+        s.cut = end
+        run.removeAll()
+        cut(f, piece)
+      }
+      var last = s.cut  // where the last whole record ends
+      for (r, end) in Store.scan(bytes(f, s.cut), base: s.cut) {
+        if case let .audio(rf, frames) = r {
+          if !run.isEmpty && rf != first + Int64(run.count) { try emit(last) }  // a gap: frames lost on the way
+          if run.isEmpty { first = rf }
+          run += frames
+        }
+        last = end
+        if run.isEmpty { s.cut = end } else if run.count >= max { try emit(end) }
+      }
+      if whole {
+        try emit(last)
+        if !lost.isEmpty {
+          try fm.createDirectory(at: undated, withIntermediateDirectories: true)
+          try Store.oggOpus(lost).write(to: undated.appendingPathComponent("\(tag)-\(Mirror.hex(f)).ogg"))
+        }
+        s.finished = true
+        save()
+      }
+    }
+    return n
+  }
+
+  /// Closed files the mirror has whole (as the last LIST says: none cut by noMore() since), all turned into pieces, the
+  /// pieces uploaded (gone from `out`): the card may delete them.
+  func done(_ out: URL) -> [Int64] {
+    files.keys.sorted().filter { f in
+      let s = files[f]!
+      return s.closed && s.finished && s.size <= have(f) && !s.unsure && !s.foreign && !s.pieces.contains {
+        fm.fileExists(atPath: out.appendingPathComponent("\($0).ogg").path) || fm.fileExists(atPath: out.appendingPathComponent("\($0).part").path)
+      }
+    }
+  }
+
+  /// None of the pieces it cut that start before `until` is still in `out` waiting to go up. With `until` where LIVE
+  /// began and pieces() run just before, the backlog is all up and the server's hold may go. 10-08: the hold went
+  /// 1-3 s early, before the last READ's bytes were cut, and while the backlog's last minute (between the hold and where
+  /// LIVE began) was still queued; those pieces came in behind the server's queue.
+  func up(_ out: URL, before until: Int64) -> Bool {
+    !files.values.contains { s in
+      s.pieces.contains { n in
+        (Int64(n.prefix { $0 != "@" }) ?? .max) < until
+          && ["ogg", "part"].contains { fm.fileExists(atPath: out.appendingPathComponent("\(n).\($0)").path) }
+      }
+    }
+  }
+
+  /// A file the card has deleted: gone from the mirror too (its 'T' records stay for the rest of the boot).
+  func drop(_ f: Int64) {
+    try? fm.removeItem(at: bin(f))
+    files[f] = nil
+    save()
+  }
+
+  /// How far one boot's 'T' records may disagree on when it began (epochMs - frames at the boot's rate,
+  /// Store.bootRate): TIME's jitter and frames a stalled codec lost move it on. At 10 ms a frame a board 92 ppm fast
+  /// passed it after 7.5 days of one boot, and its mirror was taken for another boot's.
+  static let sameBootMs: Int64 = 60_000
+
+  /// The board is on boot `b` at `frame` now (`at`: the phone's clock then). A boot number can come back: the card's
+  /// count read as 0 and it counted from 1 again (10-13: the new audio dated by 10-10's 'T' records of boot 1,
+  /// three days back; its files taken for 10-10's of the same name: not READ, deleted from the card). Firmware e4cefed
+  /// counts past the chip's own count too, which an erased chip still loses. The mirror's files and 'T' records of
+  /// boot `b` are an earlier boot's when a 'T' is at a later frame than now (a boot's frames only go on) or puts the
+  /// boot's start elsewhere. Files of `b` with no 'T' at all are taken for this boot's: a link that dropped before the
+  /// READ reached this boot's 'T' leaves just that (older firmware wrote it at the end of a file of hours).
+  /// Those files are cut into pieces as far as the mirror has them, by their own 'T' records, then gone with the 'T'
+  /// records: the card's files of that name are this boot's, READ from 0. True: there was such a boot.
+  func reused(boot b: Int64, frame: Int64, at: Int64, out: URL, undated: URL, tag: String) throws -> Bool {
+    if b == 0 { return false }  // no card at boot: each file is its own clock
+    scanSyncs()
+    let mine = files.keys.filter { $0 >> 16 == b }, ts = syncs[b] ?? [], rate = Store.bootRate(ts)
+    let ms = { (n: Int64) in Int64((Double(n) * rate + 0.5).rounded(.down)) }, began = at - ms(frame)
+    if !ts.contains(where: { $0.frame > frame || abs($0.epochMs - ms($0.frame) - began) > Mirror.sameBootMs }) {
+      return false
+    }
+    for f in mine { files[f]!.closed = true; files[f]!.size = have(f) }
+    _ = try pieces(out, undated, tag: tag, liveFrames: Store.oldPieceFrames, boot: Int(b) + 1)  // that boot is over
+    for f in mine { try? fm.removeItem(at: bin(f)); files[f] = nil }
+    syncs[b] = nil
+    save()
+    return true
+  }
+}
+
+/// What an upload's answer means for its pieces (live-record#328), as the Android Uploader.answer and
+/// web/src/lib/upload.ts read it; what is deleted off a recorder follows (Mirror.done: once the pieces left the queue).
+/// badAudio only for the server's own "not audio" (400 with exactly that detail; it keeps the bytes in
+/// recordings/rejected/): the pieces go. auth (401, 403) and refused (any other 4xx: a proxy's, a wrong address): kept,
+/// no more tries. retry: 5xx, 408, 429, anything else.
+enum UploadAnswer: Equatable {
+  case ok, badAudio, auth, refused, retry
+
+  static func of(_ code: Int, _ body: Data?) -> UploadAnswer {
+    switch code {
+    case 200: return .ok
+    case 400 where body.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }?["detail"] as? String == "could not decode":
+      return .badAudio
+    case 401, 403: return .auth
+    case 408, 429: return .retry
+    case 400..<500: return .refused
+    default: return .retry
+    }
+  }
+  /// A refused queue (.auth, .refused) tries again on its own this long after (a proxy fixed meanwhile: a recorder as the
+  /// source has no start to tap), as the Android Uploader.HALT_MS.
+  static let haltMs: Int64 = 30 * 60_000
+  /// Uploads wait: stopped at `haltedAt` (unix ms; 0: not stopped) and not yet haltMs on, or while a bean's Wi-Fi fast
+  /// transfer is on (UploadPath.device): every device's, the hotspot has no internet (11-09: -1005 with a VPN on).
+  static func waits(haltedAt: Int64, now: Int64, beanWifi: Bool = false) -> Bool { beanWifi || haltedAt > 0 && now - haltedAt < haltMs }
+}
+
+/// The phone's own microphone gain, added before its encoder (Recorder.swift Slicer): with the server's calibration offset
+/// on top, the wearer's speech at -26 dBov (P.56). Each microphone piece goes up with it (capture_gain_db); a change
+/// here needs a new calibration.
+enum Capture {
+  static let gainDb = 6.0
+  /// As the server's gain.apply: under the knee every sample is x times the gain exactly; past it a tanh soft limit keeps
+  /// it at most full scale, no hard clip.
+  static let knee: Float = 0.9
+
+  static func louder(_ x: UnsafeMutableBufferPointer<Float>, db: Double = gainDb) {
+    let g = Float(pow(10, db / 20))
+    for i in x.indices {
+      let y = x[i] * g, a = abs(y)
+      x[i] = a <= knee ? y : a.isNaN ? 0 : (y < 0 ? -1 : 1) * (knee + (1 - knee) * tanh((a - knee) / (1 - knee)))
+    }
+  }
+}
+
+extension Store {
+  /// A queued file's start (unix ms), sample count, BLE recorder and capture gain: <start>_g<dB>_<n>.ogg for the
+  /// microphone's, the gain it was recorded with (nil in a name from an app before: sent without one), or
+  /// <start>_g<dB>.ogg for a piece a kill cut short; the BLE recorder's carry its name instead: <start>@LR-P1-XXXX.ogg,
+  /// uploaded as that device. Anything else (<start>_g6.part.ogg, still being written) is no piece.
+  static func piece(_ f: URL) -> (start: Int64, n: Int64?, device: String?, gainDb: Double?)? {
+    let at = f.deletingPathExtension().lastPathComponent.split(separator: "@", maxSplits: 1)
+    var p = at[0].split(separator: "_", omittingEmptySubsequences: false)
+    guard ["ogg", "aac"].contains(f.pathExtension), (1...3).contains(p.count), let start = Int64(p.removeFirst()) else { return nil }
+    var gain: Double?, n: Int64?
+    if p.first?.first == "g" { guard let g = Double(p.removeFirst().dropFirst()), g.isFinite else { return nil }; gain = g }
+    if let s = p.first { guard p.count == 1, let v = Int64(s) else { return nil }; n = v }
+    return (start, n, at.count == 2 ? String(at[1]) : nil, gain)
+  }
+}

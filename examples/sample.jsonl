@@ -1,0 +1,5 @@
+{"source":"wechat","conversation":"demo-room","title":"示例工作组","author":"成员甲","mine":false,"at":"2030-04-08T09:00:00+08:00","id":"a","text":"蓝桥评审初步定在周三。"}
+{"source":"meeting","conversation":"demo-meeting","title":"设计讨论","author":"主持人","mine":false,"at":"2030-04-08T11:10:00+08:00","id":"b","text":"蓝桥评审改为周五，原定时间取消。"}
+{"source":"recording","conversation":"demo-recorder","title":"现场录音","author":"说话人待核","mine":false,"at":"2030-04-08T13:00:00+08:00","id":"c","text":"听说蓝桥评审已经改期，先核对日历。"}
+{"source":"session","conversation":"demo-session","title":"计划备忘","author":"本人","mine":true,"at":"2030-04-08T13:15:00+08:00","id":"d","text":"请找蓝桥评审改期的原话。"}
+{"source":"post","conversation":"demo-post","title":"作品文案","author":"作者","mine":true,"at":"2030-04-08T14:00:00+08:00","id":"e","text":"一次设计评审该怎么准备？"}

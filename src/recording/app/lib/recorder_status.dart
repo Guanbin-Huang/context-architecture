@@ -1,0 +1,433 @@
+// Presentation of native recorder hardware and pause status, and of what the native side says as codes.
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'l10n/app_localizations.dart';
+
+const recordingRed = Color(0xffc62828);
+
+/// What a BLE recorder runs on (its status' `charge`; none from an older firmware).
+String? chargeText(AppLocalizations l, Object? charge) =>
+    switch (charge) { 'battery' => l.onBattery, 'charging' => l.charging, 'full' => l.charged, _ => null };
+
+/// What it runs on and, for a bean, its charging case as the bean last read it (out of the case it keeps that level).
+String? powerText(AppLocalizations l, Map hw) {
+  final s = [?chargeText(l, hw['charge']), if (hw['case_battery'] != null) l.caseBattery(hw['case_battery'])].join(' · ');
+  return s.isEmpty ? null : s;
+}
+
+/// A BLE recorder's card when it does not record to it: its status' store is an errno. An error with nothing mounted
+/// this boot (total_kb 0) is no card or one not seated (-19; a mount that timed out, -116: LR-P3-2420 without one,
+/// 10-07); -28 full; -16 lent as a USB disk; any other error a card that failed once mounted. A newer firmware says
+/// it too (hw card): 'blank', a card with no file system, can be formatted from here; 'foreign', a GPT card or a FAT/exFAT
+/// volume the board cannot mount, never is (a computer's job: it may still hold files). tile: under 存储卡.
+({String tile, String sub})? cardState(AppLocalizations l, Map hw) {
+  final store = hw['store'] as int?, total = (hw['total_kb'] as num?) ?? 0;
+  if (store == null || store == 0) return null;
+  return switch (store) {
+    -28 => (tile: l.cardFullTile, sub: l.cardFullSub),
+    -16 => (tile: l.cardUsbTile, sub: l.cardUsbSub),
+    _ when hw['card'] == 'blank' => (tile: l.cardBlankTile, sub: l.cardBlankSub),
+    _ when hw['card'] == 'formatting' => (tile: l.cardFormattingTile, sub: l.formatCardWait),
+    _ when hw['card'] == 'foreign' => (tile: l.cardForeignTile, sub: l.cardForeignSub),
+    _ when total == 0 => (tile: l.cardNoneTile, sub: l.cardNoneSub),
+    _ => (tile: l.cardErrorTile, sub: l.cardErrorSub),
+  };
+}
+
+/// What a recorder's scan response says of its power and card, for the add-recorder list (after the
+/// state byte, whose bits 3-4 are the charge, the battery mV / 20 and the card's errno); '' from an older firmware.
+String advText(AppLocalizations l, Map d) {
+  final state = d['state'] as int, mv = d['mv'] as int? ?? -1, card = d['card'] as int? ?? -1;
+  if (state < 0 || mv < 0) return '';
+  final charge = ['battery', 'charging', 'full'].elementAtOrNull(state >> 3 & 3);
+  return [
+    if (charge == 'battery' && mv > 0) l.advBattery((mv / 1000).toStringAsFixed(2)) else ?chargeText(l, charge),
+    switch (card) { 0 => l.advCardOk, 28 => l.advCardFull, 16 => l.cardUsbTile, 19 || 116 => l.cardNoneTile, _ => l.advCardError },
+  ].join(' · ');
+}
+
+/// FORMAT's answer (Recorder.formatCard) in plain words: why the card was not formatted.
+String formatFailText(AppLocalizations l, int err) => switch (err) {
+      -17 => l.formatFailHasFs,
+      -22 => l.formatFailChanged,
+      -19 => l.formatFailNoCard,
+      _ => l.formatFailWrite,
+    };
+
+/// So many KB as KB, MB (to [mb] decimals) or GB.
+String sizeText(num kb, [int mb = 1]) =>
+    kb >= 1048576 ? '${(kb / 1048576).toStringAsFixed(2)} GB' : kb >= 1024 ? '${(kb / 1024).toStringAsFixed(mb)} MB' : '$kb KB';
+
+/// A transfer's progress: so many KB of so many, the done part to a hundredth of a MB (the owner, 11-23: no percentage).
+String progressText(num doneKb, num totalKb) => '${sizeText(doneKb, 2)} / ${sizeText(totalKb)}';
+
+/// The steps of a bean's Wi-Fi fast transfer the device page counts: hotspot, join, socket, transfer, back to Bluetooth.
+const wifiSteps = 5;
+
+/// The hotspots a fast transfer opens anew at most after the bean stopped sending, since the tap, each after one that
+/// brought audio new to the phone (BeanSync.reopens).
+const wifiReopens = 8;
+
+/// A fast transfer's step (BeanSync.wifiStep) on the device page: what goes on, its number of [wifiSteps] (null: before
+/// the first), the bytes while it transfers and which hotspot anew it is on (null: the tap's own); null once it is over
+/// or none was asked for.
+({String text, int? n, String? bytes, String? reopen})? wifiStepSpec(AppLocalizations l, Map? w, num doneKb, num totalKb) {
+  final n = (w?['try'] as num?)?.toInt() ?? 1, r = (w?['reopen'] as num?)?.toInt() ?? 0;
+  final reopen = r > 0 ? l.wifiStepReopened(r) : null;
+  return switch (w?['step']) {
+    'asked' => (text: l.wifiStepAsked, n: null, bytes: null, reopen: null),
+    'reopen' => (text: l.wifiStepReopen(r, wifiReopens), n: null, bytes: null, reopen: null),
+    'hotspot' => (text: l.wifiStepHotspot, n: 1, bytes: null, reopen: reopen),
+    'join' => (text: n > 1 ? l.wifiStepJoinAgain(n) : l.wifiStepJoin, n: 2, bytes: null, reopen: reopen),
+    'socket' => (text: n > 1 ? l.wifiStepSocketAgain(n) : l.wifiStepSocket, n: 3, bytes: null, reopen: reopen),
+    'transfer' => (text: l.wifiStepTransfer, n: 4, bytes: progressText(doneKb, totalKb), reopen: reopen),
+    'back' => (text: l.wifiStepBack, n: 5, bytes: null, reopen: reopen),
+    _ => null,
+  };
+}
+
+/// How a fast transfer ended (BeanSync.wifiStep's end: all its hotspots); a failure's reason is the wifiNote, when there
+/// is one.
+String? wifiEndText(AppLocalizations l, Map? w) {
+  final s = (w?['s'] as num?)?.toInt() ?? 0, took = ((w?['ms'] as num?)?.toInt() ?? 0) ~/ 1000;
+  final audio = s < 60 ? l.seconds(s) : durationText(l, s), time = took < 60 ? l.seconds(took) : l.minutesSeconds(took ~/ 60, took % 60);
+  return switch (w?['end']) {
+    'all' => l.wifiEndAll(audio, time),
+    'part' => (w?['reopen'] as num? ?? 0) >= wifiReopens ? l.wifiEndReopens(wifiReopens, audio, time) : l.wifiEndPart(audio, time),
+    'none' => l.wifiEndNone,
+    'fail' => l.wifiEndFail,
+    _ => null,
+  };
+}
+
+/// A battery glyph with as many bars as the level (unknown: a question mark).
+IconData batteryIcon(int? p) {
+  if (p == null) return Icons.battery_unknown_rounded;
+  const icons = [Icons.battery_0_bar_rounded, Icons.battery_1_bar_rounded, Icons.battery_2_bar_rounded, Icons.battery_3_bar_rounded,
+    Icons.battery_4_bar_rounded, Icons.battery_5_bar_rounded, Icons.battery_6_bar_rounded, Icons.battery_full_rounded];
+  return icons[(p * 7 / 100).round().clamp(0, 7)];
+}
+
+/// A battery level's colour on the native pages: red at 20 % or less, orange to 50 %, green above.
+Color batteryColor(ColorScheme cs, int? p) =>
+    p == null ? cs.outline : p <= 20 ? cs.error : p <= 50 ? Colors.orange.shade700 : Colors.green.shade600;
+
+/// How close a recorder is by its signal (dBm): 2 right here, 1 nearby, 0 farther away.
+int signalLevel(int rssi) => rssi > -60 ? 2 : rssi > -80 ? 1 : 0;
+
+/// Seconds as minutes, or hours and minutes.
+String durationText(AppLocalizations l, num s) {
+  final m = (s / 60).round();
+  return m >= 60 ? l.hoursMinutes(m ~/ 60, m % 60) : l.minutes(m);
+}
+
+/// What the top bar's chip shows and the status panel says, from the native status (`ble`: the BLE recorder is the
+/// source; `stopping`: the microphone is being stopped). The chip answers "is my day being recorded, and for how
+/// long still": an icon for what goes on, a number for how much of it (the recorder's battery, the catch-up's share
+/// done, the pause's minutes left), and `line`, what goes on in a few words (the chip's tooltip, the panel's header).
+/// The BLE link keeps the last read hw after a disconnect: its battery shows greyed then.
+({IconData icon, Color color, IconData? battery, String? number, Color numberColor, bool spin, String line}) chipSpec(
+    BuildContext context, Map s, {required bool ble, bool stopping = false}) {
+  final l = AppLocalizations.of(context), cs = Theme.of(context).colorScheme, amber = Colors.amber.shade700;
+  final hw = (s['hw'] as Map?) ?? {}, b = hw['battery'] as int?, pct = b == null ? null : '$b%';
+  final connected = s['connected'] == true, y = syncSpec(s);
+  final link = s['link'] as Map?, pausedMin = pauseLeftMin(s);
+  IconData? glyph() => b == null ? null : hw['charge'] == 'charging' ? Icons.battery_charging_full_rounded : batteryIcon(b);
+  final low = b != null && b <= 20 ? cs.error : cs.onSurfaceVariant;  // as batteryColor
+  if (!ble) {
+    return stopping
+        ? (icon: Icons.mic_rounded, color: amber, battery: null, number: null, numberColor: low, spin: false,
+            line: '${l.stopping} · ${l.waitingLastPieces(s['pending'] ?? 0)}')
+        : s['running'] == true
+            ? (icon: Icons.mic_rounded, color: recordingRed, battery: null, number: null, numberColor: low, spin: false, line: l.recordingNow)
+            : (icon: Icons.mic_off_rounded, color: cs.outline, battery: null, number: null, numberColor: low, spin: false, line: l.notRecording);
+  }
+  if (pausedMin > 0 && connected) {  // a paused recorder that went away shows as away (the pause's line says both)
+    return (icon: Icons.pause_rounded, color: cs.outline, battery: null, number: l.minutes(pausedMin), numberColor: cs.onSurfaceVariant,
+        spin: false, line: l.statePaused(pausedMin));
+  }
+  // from the tap to Bluetooth back (BLE is down meanwhile): the bytes read so far (the owner, 11-23: no percentage; the
+  // whole x / y stays on the panel and the device page, a narrow bar keeps its title); waiting for Bluetooth the link's
+  // own state (a bean gone meanwhile: 正在找 …, not 快传中 for ever: syncSpec's reading)
+  if (y.phase == 'wifi' && y.reading) {
+    return (icon: Icons.sync_rounded, color: cs.primary, battery: null,
+        number: y.totalKb > 0 ? sizeText(y.doneKb, 2) : null, numberColor: cs.onSurfaceVariant, spin: true,
+        line: l.linkBeanWifi);
+  }
+  if (y.totalKb > 0) {  // the card's backlog being read; before LIVE is up only the file being recorded: no share yet
+    final eta = y.etaS;
+    return (icon: Icons.sync_rounded, color: cs.primary, battery: null,
+        number: connected ? '${(y.doneKb * 100 / y.totalKb).floor()}%' : null, numberColor: cs.onSurfaceVariant, spin: true,
+        line: eta == null || eta <= 0 ? l.catchingUp : l.stateCatchingUp(durationText(l, eta)));
+  }
+  if (!connected) {
+    final lastSeen = link?['lastSeen'] as int?;
+    return (icon: Icons.bluetooth_searching_rounded, color: amber, battery: glyph(), number: pct, numberColor: cs.outline, spin: false,
+        line: link == null ? (s['running'] == true ? l.starting : l.notConnected)
+            : link['code'] != 'away' ? nativeText(context, link)
+            : lastSeen == null ? (pausedMin > 0 ? l.statePausedAway : l.stateAway)
+            : (pausedMin > 0 ? l.statePausedAwaySince : l.stateAwaySince)(
+                TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(lastSeen)).format(context)));
+  }
+  if (y.owedS > 0 || y.phase == 'stuck') {  // a bean's recording not on the phone yet (beanOwed): being read, or held back
+    final held = !y.reading;  // or only what the bean would not give (never 「Recording」 alone)
+    return (icon: Icons.sync_rounded, color: held ? amber : cs.primary, battery: null,
+        number: l.minutes(((y.owedS > 0 ? y.owedS : y.stuckS) / 60).round()), numberColor: cs.onSurfaceVariant, spin: !held,
+        line: beanOwed(l, y));
+  }
+  if (y.phase == 'synced') {  // a bean connected, not recording: its button stopped it, or the start did not take
+    return (icon: Icons.bluetooth_connected_rounded, color: cs.outline, battery: glyph(), number: pct, numberColor: low, spin: false,
+        line: l.linkBeanIdle);
+  }
+  return (icon: Icons.mic_rounded, color: recordingRed, battery: glyph(), number: pct, numberColor: low, spin: false, line: l.recordingNow);
+}
+
+/// The recorder's sync as native ledger() works it out from what the bean (or the card) has, the phone has and the
+/// server has (the status's `sync`, BeanSync.ledger(), fixtures/sync-ledger.json): the one answer the top bar's chip,
+/// the status panel's card, the device page and Android's notification (RecorderService.notice) all give (11-23: the
+/// chip said 补传中 while the device page said 已连接). phase: live (recording, all here), catching (lacking: `held`
+/// back, live or recording, else read now), wifi (a fast transfer from its tap to Bluetooth back), synced (not
+/// recording, all here), stuck (lacking only what the bean would not give, tried again in a day); none without a
+/// recorder's link. Seconds lacking and when they are all here; seconds the bean would not give; KB of closed files
+/// read now (the LR card's, a bean's stopped). `reading`: being read now, Bluetooth or Wi-Fi (not a fast transfer
+/// waiting for Bluetooth: asked, back between hotspots or to BLE, with BLE down).
+typedef SyncSpec = ({String phase, String? held, num owedS, num? etaS, num stuckS, num doneKb, num totalKb, bool reading});
+
+SyncSpec syncSpec(Map s) {
+  final y = (s['sync'] as Map?) ?? {}, phase = y['phase'] as String? ?? 'none', held = y['held'] as String?;
+  final waiting = s['connected'] != true && const ['asked', 'reopen', 'back'].contains((s['wifiStep'] as Map?)?['step']);
+  return (phase: phase, held: held, owedS: (y['owed_s'] as num?) ?? 0, etaS: y['eta_s'] as num?, stuckS: (y['stuck_s'] as num?) ?? 0,
+      doneKb: (y['done_kb'] as num?) ?? 0, totalKb: (y['total_kb'] as num?) ?? 0,
+      reading: phase == 'wifi' && !waiting || phase == 'catching' && held == null);
+}
+
+/// What of a bean's recording the phone lacks (syncSpec): how much, being read or why it waits, and how long it takes;
+/// or what the bean would not give.
+String beanOwed(AppLocalizations l, SyncSpec y) {
+  if (y.owedS <= 0) return [l.beanBehind(durationText(l, y.stuckS)), l.beanStuck].join(' · ');
+  final eta = y.etaS;
+  return [
+    l.beanBehind(durationText(l, y.owedS)),
+    switch (y.held) { 'live' => l.beanHeldLive, 'recording' => l.beanHeldRecording, _ => l.catchingUp },
+    if (eta != null && eta > 0) l.beanEta(durationText(l, eta)),
+  ].join(' · ');
+}
+
+/// Keep power visible even when the status chip is busy showing transfer progress.
+/// The case level is the last value reported by the bean, including when out of the case.
+class BeanPower extends StatelessWidget {
+  const BeanPower({super.key, required this.status});
+
+  final Map status;
+
+  static bool supports(Map status) {
+    final hw = status['hw'] as Map?;
+    return hw?['model'] == 'D3200' || (hw?['name'] as String?)?.startsWith('D3200-') == true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hw = status['hw'] as Map;
+    final connected = status['connected'] == true;
+    final zh = AppLocalizations.of(context).localeName.startsWith('zh');
+    final theme = Theme.of(context), cs = theme.colorScheme;
+    Widget reading(String label, int? level, bool charging, {bool isCase = false}) {
+      final last = level != null && (!connected || isCase);
+      final power = level == null ? '—' : '$level%';
+      final caption = last ? (zh ? '上次上报' : 'Last reported') : null;
+      final active = connected && charging && level != null;
+      return Semantics(
+        label: [label, ?caption, power, if (active) AppLocalizations.of(context).charging].join(' '),
+        excludeSemantics: true,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+          const SizedBox(width: 4),
+          Icon(active ? Icons.battery_charging_full_rounded : batteryIcon(level),
+              size: 19, color: connected ? batteryColor(cs, level) : cs.outline),
+          Text(power, style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600, color: connected ? cs.onSurface : cs.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()])),
+          if (caption != null) Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(caption, style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+          ),
+        ]),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
+      child: Wrap(alignment: WrapAlignment.center, spacing: 24, runSpacing: 6, children: [
+        reading(zh ? '录音豆' : 'Recorder', hw['battery'] as int?, hw['charge'] == 'charging'),
+        reading(zh ? '充电盒' : 'Case', hw['case_battery'] as int?, hw['case_charging'] == true, isCase: true),
+      ]),
+    );
+  }
+}
+
+/// The top bar's chip (chipSpec): an icon, the battery's glyph when there is one, a number; an amber dot on the icon
+/// when something wants a look (`warn`: an upload's note, an error), the number stays.
+class StatusChip extends StatelessWidget {
+  final Map status;
+  final bool ble, stopping, warn;
+  final VoidCallback onPressed;
+  const StatusChip({super.key, required this.status, required this.ble, required this.onPressed, this.stopping = false, this.warn = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = chipSpec(context, status, ble: ble, stopping: stopping), l = AppLocalizations.of(context);
+    final showState = ble && BeanPower.supports(status) && c.battery != null;
+    Widget icon = Icon(c.icon, size: 20, color: c.color);
+    if (c.spin && !MediaQuery.disableAnimationsOf(context)) icon = _Spin(child: icon);
+    return ActionChip(
+      tooltip: c.battery == null ? c.line : '${c.line} · ${l.battery} ${c.number}',
+      label: Row(mainAxisSize: MainAxisSize.min, children: [
+        Badge(isLabelVisible: warn, smallSize: 8, backgroundColor: Colors.amber.shade700, child: icon),
+        if (showState && c.icon == Icons.mic_rounded)
+          Padding(padding: const EdgeInsets.only(left: 4), child: Text(l.recordingNow))
+        else if (!showState && c.battery != null) Padding(padding: const EdgeInsets.only(left: 6), child: Icon(c.battery, size: 18, color: c.numberColor)),
+        if (!showState && c.number != null)
+          Padding(
+            padding: EdgeInsets.only(left: c.battery == null ? 6 : 1),
+            child: Text(c.number!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: c.numberColor,
+                fontFeatures: const [FontFeature.tabularFigures()])),
+          ),
+      ]),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 2),  // standard density: a 48 px target
+      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+      onPressed: onPressed,
+    );
+  }
+}
+
+class _Spin extends StatefulWidget {
+  final Widget child;
+  const _Spin({required this.child});
+  @override
+  State<_Spin> createState() => _SpinState();
+}
+
+class _SpinState extends State<_Spin> with SingleTickerProviderStateMixin {
+  late final turns = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat();
+  @override
+  void dispose() {
+    turns.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RotationTransition(turns: turns, child: widget.child);
+}
+
+/// Minutes the recorder's pause has left (0: recording), from the link's status.
+int pauseLeftMin(Map status) {
+  final until = (status['pausedUntil'] as num?) ?? 0;
+  final left = until - DateTime.now().millisecondsSinceEpoch;
+  return left > 0 ? (left / 60000).ceil() : 0;
+}
+
+/// What the native side says as a code and its values (a map with `code`: the link's state, the upload's note, the USB
+/// disk switch, the last catch-up, a firmware update's step, a method-channel error; Ble.kt and Ble.swift,
+/// RecorderService.kt and Recorder.swift, Dfu.kt and DfuRun.swift), in words in the app's language. Anything else is a
+/// system's or a library's own message, shown as it is.
+String nativeText(BuildContext context, Object? v) {
+  if (v is! Map) return '${v ?? ''}';
+  final l = AppLocalizations.of(context), detail = '${v['detail'] ?? ''}';
+  String time(String key) => TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(v[key] as int)).format(context);
+  return switch (v['code']) {
+    'scanning' => v['name'] == null ? l.linkScanning : l.linkScanningName(v['name']),
+    'bluetoothOff' => l.linkBluetoothOff,
+    'noPermission' => l.linkNoPermission,
+    'unbound' => l.linkUnbound,
+    'kicked' => l.linkKicked,
+    'elsewhere' => l.linkElsewhere(v['name']),
+    'bluetoothNotOn' => l.linkBluetoothNotOn(v['s']),
+    'scanFailed' => l.linkScanFailed(v['err'], v['s']),
+    'connectFailed' => l.linkConnectFailed(v['s']),
+    'away' => v['lastSeen'] == null ? l.linkAway : l.linkAwaySince(time('lastSeen')),
+    'connecting' => l.linkConnecting,
+    'stalePairing' => l.linkStalePairing(v['name'] ?? l.recorder),
+    'mtu' => l.linkMtu,
+    'pairing' => l.linkPairing,
+    'pairingDialog' => l.linkPairingDialog,
+    'encrypting' => l.linkEncrypting,
+    'pairingFailed' => l.linkPairingFailed,
+    'services' => l.linkServices,
+    'clock' => l.linkClock,
+    'status' => l.linkStatus,
+    'forgetOthers' => l.linkForgetOthers,
+    'joining' => l.linkJoining,
+    'connected' => l.linkConnected,
+    'beanIdle' => l.linkBeanIdle,
+    'beanWifi' => l.linkBeanWifi,
+    'linkError' => l.linkError(detail),
+    'synced' => l.lastSynced(time('at'), v['kb']),
+    'usbSwitchingOn' => l.usbSwitchingOn,
+    'usbSwitchingOff' => l.usbSwitchingOff,
+    'usbNoComputer' => l.usbNoComputer,
+    'usbFailed' => l.usbFailed(v['err']),
+    'usbNotYetOn' => l.usbNotYetOn,
+    'usbStillOn' => l.usbStillOn,
+    'usbOn' => l.usbOn,
+    'beanWifiRecording' => l.beanWifiRecording,
+    'beanWifiLowBattery' => l.beanWifiLowBattery(v['battery']),
+    'beanWifiNoHotspot' => l.beanWifiNoHotspot,
+    'beanWifiNoBle' => [if (v['before'] != null) nativeText(context, v['before']), l.beanWifiNoBle].join(' · '),  // its failure first
+    'beanWifiGone' => l.beanWifiGone,
+    'beanWifiDenied' => l.beanWifiDenied,
+    'beanWifiUnavailable' => l.beanWifiUnavailable,
+    'beanWifiBackground' => l.beanWifiBackground,
+    'beanWifiLeft' => l.beanWifiLeft,
+    'beanWifiNoJoin' => l.beanWifiNoJoin,
+    'beanWifiJoinLate' => l.beanWifiJoinLate,
+    'beanWifiNoAsk' => l.beanWifiNoAsk,
+    'beanWifiNoSocket' => l.beanWifiNoSocket,
+    'beanWifiNoAnswer' => l.beanWifiNoAnswer,
+    'beanWifiBusy' => l.beanWifiBusy,
+    'beanWifiNoUnits' => l.beanWifiNoUnits,
+    'beanWifiJoinTimeout' => l.beanWifiJoinTimeout,
+    'beanWifiFailed' => l.beanWifiFailed(detail),
+    'rejected' => l.noteRejected,
+    'uploadFailed' => l.noteUploadFailed(detail),
+    'uploadRefused' => l.noteUploadRefused(detail),
+    'uploadUnauthorized' => l.noteUploadUnauthorized(detail),
+    'endFailed' => l.noteEndFailed(detail),
+    'archiveFailed' => l.noteArchiveFailed(detail),
+    'killed' => l.noteKilled(v['count']),
+    'interrupted' => l.micInterrupted(time('at')),
+    'routeFailed' => l.micRouteFailed(time('at'), detail),
+    'resumeFailed' => l.micResumeFailed(time('at'), detail),
+    'dfuPreparing' => l.dfuPreparing,
+    'dfuRebooting' => l.dfuRebooting,
+    'dfuStarting' => l.dfuStarting,
+    'dfuProgress' => l.dfuProgress(v['pct'], (v['kbps'] as num).toStringAsFixed(1)),
+    'dfuDone' => l.dfuDone,
+    'dfuAborted' => l.dfuAborted,
+    'dfuFailed' => l.dfuFailed(v['why'] == null ? detail : nativeText(context, {'code': v['why'], 'detail': v['detail']})),
+    'dfuNoBluetooth' => l.dfuNoBluetooth,
+    'dfuUnknown' => l.dfuUnknown,
+    'dfuNoConnect' => l.dfuNoConnect,
+    'dfuNoService' => l.dfuNoService,
+    'dfuNoReboot' => l.dfuNoReboot,
+    'dfuRefused' => l.dfuRefused(detail),
+    'dfuDropped' => l.dfuDropped,
+    'dfuNoBootloader' => l.dfuNoBootloader,
+    'permission' => l.errPermission,
+    'notStarted' => l.errNotStarted,
+    'notConnected' => l.errNotConnected,
+    'listen' => l.errListen(detail),
+    'updating' => l.errUpdating,
+    'linked' => l.errLinked,
+    'noModel' => l.errNoModel,
+    'model' => l.errModel(v['want'], v['model']),
+    'same' => l.errSame(v['version']),
+    'sha256' => l.errSha256,
+    'zip' => l.errZip(detail),
+    final code => detail.isNotEmpty ? detail : '$code',  // iOS's start: the system's message
+  };
+}
+
+/// A native call's error in words: its code and values (details), or the system's message.
+String platformText(BuildContext context, PlatformException e) =>
+    nativeText(context, {...?(e.details as Map?), 'code': e.code, 'detail': e.message});

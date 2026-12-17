@@ -1,0 +1,817 @@
+// Application navigation and shared recording lifecycle; pages receive the live settings/status.
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
+
+import 'consent.dart';
+import 'debug_server.dart';
+import 'l10n/app_localizations.dart';
+import 'page_widgets.dart';
+import 'add_recorder_page.dart';
+import 'pause_button.dart';
+import 'recorder.dart';
+import 'recorder_page.dart';
+import 'recorder_status.dart';
+import 'settings.dart';
+import 'settings_page.dart';
+import 'update.dart';
+import 'upload_page.dart';
+
+/// Debug builds: `--dart-define=FAKE_STATUS=recording` (or syncing, fetching, beanHeld, beanWaiting, beanFilling, beanWifi, paused, disconnected, pausedAway, low,
+/// charging, mic, warning) shows that canned status instead of the recorder's, for screenshots of the chip and its panel.
+const fakeStatus = kDebugMode ? String.fromEnvironment('FAKE_STATUS') : '';
+
+/// A canned native status (Recorder.status) by name, as the BLE link or the microphone would report it.
+Map cannedStatus(String name) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final hw = {'name': 'LR-P3-0000', 'model': 'LR-P3', 'battery': 87, 'charge': 'battery', 'rssi': -62, 'store': 0,
+    'free_kb': 25000000, 'total_kb': 31000000, 'backlog_kb': 0};
+  // the sync summary (BeanSync.ledger()) with each, as native sends it
+  Map sync(String phase, {num owed = 0, num? eta, String? held, num done = 0, num total = 0}) =>
+      {'phase': phase, 'owed_s': owed, 'eta_s': eta, 'held': held, 'stuck_s': 0, 'done_kb': done, 'total_kb': total};
+  final ble = {'running': true, 'source': 'ble', 'connected': true, 'link': {'code': 'connected'}, 'hw': hw, 'pending': 0, 'sync': sync('live')};
+  final bean = {...ble, 'hw': {'name': 'D3200-0000', 'model': 'D3200', 'battery': 76, 'charge': 'battery', 'recording': true, 'rssi': -58}};
+  return switch (name) {
+    'recording' => ble,
+    'syncing' => {...ble, 'syncDone': 790500, 'syncTotal': 1254000, 'hw': {...hw, 'backlog_kb': 464000, 'backlog_eta_s': 1200},
+      'sync': sync('catching', eta: 1200, done: 790500, total: 1254000)},
+    'fetching' => {...cannedStatus('syncing'), 'connected': false, 'link': {'code': 'joining'}},  // the file being recorded, before LIVE
+    'beanHeld' => {...bean, 'hw': {...bean['hw'] as Map, 'backlog_s': 2529, 'backlog_held': 'live', 'backlog_eta_s': null},
+      'sync': sync('catching', owed: 2529, held: 'live')},
+    'beanWaiting' => {...bean, 'hw': {...bean['hw'] as Map, 'backlog_s': 12843, 'backlog_held': 'recording'},
+      'sync': sync('catching', owed: 12843, held: 'recording')},
+    'beanFilling' => {...bean, 'hw': {...bean['hw'] as Map, 'backlog_s': 2160, 'backlog_eta_s': 1080}, 'sync': sync('catching', owed: 2160, eta: 1080)},
+    'beanWifi' => {...bean, 'connected': false, 'link': {'code': 'beanWifi'}, 'wifiStep': {'step': 'transfer', 'reopen': 0},
+      'syncDone': 21811, 'syncTotal': 67891, 'hw': {...bean['hw'] as Map, 'recording': false, 'backlog_s': 4620},
+      'sync': sync('wifi', owed: 4620, done: 21811, total: 67891)},
+    'paused' => {...ble, 'pausedUntil': now + 12 * 60000 - 1000},
+    'disconnected' => {...ble, 'connected': false, 'link': {'code': 'away', 'lastSeen': now - 47 * 60000}},
+    'pausedAway' => {...cannedStatus('disconnected'), 'pausedUntil': now + 12 * 60000 - 1000},
+    'low' => {...ble, 'hw': {...hw, 'battery': 14, 'rssi': -84}},
+    'charging' => {...ble, 'hw': {...hw, 'battery': 62, 'charge': 'charging'}},
+    'mic' => {'running': true, 'source': 'mic', 'pending': 2, 'pendingBytes': 61000, 'sent': 312, 'slice': 10},
+    'warning' => {...ble, 'note': {'code': 'uploadFailed', 'detail': 'HTTP 502'}, 'pending': 14, 'pendingBytes': 2400000},
+    _ => {},
+  };
+}
+
+/// Whether [url] is a page of [server] itself: scheme, host and port the same. Only such a page gets the AllDayRec bridge
+/// and the microphone, and the WebViews go nowhere else (App Store age rating: no unrestricted web access).
+/// One more: a server given as http://H whose pages are at https://H (it redirects there), on 443 or the server's port.
+/// Who trusts http://H already trusts what answers for H; other hosts and ports stay out.
+bool sameOrigin(String? url, String server) {
+  final u = Uri.tryParse(url ?? ''), s = Uri.tryParse(server);
+  if (u == null || s == null || u.host.isEmpty || u.host != s.host) return false;
+  if (u.scheme == s.scheme) return u.port == s.port;
+  return s.scheme == 'http' && u.scheme == 'https' && (u.port == 443 || u.port == s.port);
+}
+
+/// The WebViews' navigations: the server's pages, and what is no other site (about:blank, data:, blob:), load in the app;
+/// a link anywhere else opens in the system browser. Any frame: iOS asks for a target=_blank link with no target frame
+/// (isMainFrame false); the server's pages frame no other site.
+/// - A tab whose page never [loaded] sent elsewhere (the server redirects off itself): [failed], its 加载失败 cover, and
+///   not the browser, which coming back to the front would open again and again.
+/// - Only web, mail and phone links go to the browser, and never an address with the sign-in token.
+NavigationDecision navigation(NavigationRequest r, String server, void Function(String url) open,
+    {bool loaded = true, void Function()? failed}) {
+  final scheme = Uri.tryParse(r.url)?.scheme;
+  if (sameOrigin(r.url, server) || const {'about', 'data', 'blob'}.contains(scheme)) return NavigationDecision.navigate;
+  if (!loaded && r.isMainFrame) {
+    failed?.call();
+  } else if (const {'http', 'https', 'mailto', 'tel'}.contains(scheme) && !r.url.contains('token=')) {
+    open(r.url);
+  }
+  return NavigationDecision.prevent;
+}
+
+/// A tab's page load. All three tabs stayed blank after a first sign-in, most likely their first loads failed under a
+/// system prompt (国行 「允许使用无线数据」), and refresh's reload() does nothing for a page never loaded: such a tab is
+/// loaded again from its address, by itself with a backoff, on coming back to the front, or by a tap on its cover.
+class WebLoad {
+  bool loaded = false;  // its page finished once: reload() works from here on
+  bool failed = false;  // the last main-frame load failed: the 「加载失败，点重试」 cover shows
+  bool _error = false;  // an error in the load under way (Android still calls onPageFinished after one)
+  int attempts = 0;  // retries by itself since the last success, return to the front or tap
+  Timer? timer;  // the next of those
+  static const maxAttempts = 6;  // 2+4+...+64 s ≈ 2 min, then only coming back to the front or a tap
+
+  void started() => _error = false;
+
+  /// Its load was sent off the server (navigation()): failed, as a load error.
+  void blocked() => _error = failed = true;
+
+  // WebKit finishes the server's plain-text 401 page like a successful navigation.
+  void authRequired() {
+    loaded = false;
+    blocked();
+  }
+
+  /// A main-frame error; false for one that is no failed load: a navigation cut short by another (iOS -999 cancelled,
+  /// WebKit 102 interrupted) or iOS ending the web process (handled on its own).
+  bool error(WebResourceError e) {
+    if (e.isForMainFrame == false || e.errorType == WebResourceErrorType.webContentProcessTerminated) return false;
+    if (e.errorCode == -999 || e.errorCode == 102) return false;
+    return _error = failed = true;
+  }
+
+  void finished() {
+    if (_error) return;
+    loaded = true;
+    failed = false;
+    attempts = 0;
+  }
+
+  /// Retried on coming back to the front: not loaded yet (a load may hang without an error), or failed.
+  bool get unsettled => !loaded || failed;
+
+  /// A retry by itself goes now: still failed, and the app in front (in the background or under a system prompt it
+  /// waits for coming back to the front).
+  bool due(AppLifecycleState? state) => failed && state == AppLifecycleState.resumed;
+
+  /// Loads the page again: from its address if it never loaded (reload() does nothing for it on iOS), else reload.
+  void load({required VoidCallback reload, required VoidCallback fromStart}) => loaded ? reload() : fromStart();
+
+  /// The wait before the next retry by itself; null once they are used up.
+  Duration? nextRetry() => attempts < maxAttempts ? Duration(seconds: 2 << attempts++) : null;
+}
+
+class Home extends StatefulWidget {
+  const Home({super.key});
+  @override
+  State<Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<Home> with WidgetsBindingObserver, FastProgress {
+  @override
+  Map get fastStatus => status;
+  @override
+  set fastStatus(Map s) => status = s;
+  @override
+  void fastOver() => Recorder.status().then((s) => mounted ? setState(() => status = s) : null);
+  Settings? settings;
+  Map status = fakeStatus.isEmpty ? {} : cannedStatus(fakeStatus);
+  String note = '';
+  bool stopping = false;
+  int page = 0;  // the bottom bar's: 0 时间线, 1 实时, 2 人物 (web pages), 3 我的 (its entries open over it)
+  final webs = <WebViewController?>[null, null, null];  // one per web page: each keeps its scroll while another is shown
+  // WebViews whose page iOS took away while the app was in the background (it reclaims web processes idle for hours:
+  // the three tabs stayed blank, 10-25): loaded again when the app comes back to the front
+  final dropped = <WebViewController>{};
+  final loads = [WebLoad(), WebLoad(), WebLoad()];  // the tabs' page loads
+  Timer? ticker;
+  int ticks = 0;
+  String version = '';
+  final updates = GlobalKey<UpdateBannerState>();  // 我的 › 检查更新 asks the banner
+  // the WebViews' user agent: the system's with AllDayRecApp/<version> (android|ios), so a page knows it is in the app
+  // (web lib/app.ts; iOS's WebView says nothing of it by itself); set before their first load (_loadWeb)
+  String? ua;
+
+  static const paths = ['/', '/live', '/speakers'];
+
+  @override
+  void initState() {
+    super.initState();
+    debugServer.onUnbound = () => _setSource('mic');  // as the recorder page's unbinding
+    WidgetsBinding.instance.addObserver(this);
+    Settings.load().then((s) {
+      if (!mounted) return;
+      setState(() {
+        settings = s;
+        _loadWeb();
+      });
+      _slices();
+    });
+    Recorder.version().then((v) => mounted ? setState(() => version = v) : null);
+    if (defaultTargetPlatform == TargetPlatform.android) Recorder.cleaned().then((at) => at != null && mounted ? _cleaned(at) : null);
+    ticker = Timer.periodic(const Duration(seconds: 2), (_) async {  // the service may be running from before this UI opened
+      if (fakeStatus.isNotEmpty) return setState(() => status = cannedStatus(fakeStatus));
+      if (++ticks % 150 == 0) _slices();  // every 5 min: the server may have changed the lengths
+      final s = await Recorder.status();
+      if (!mounted) return;
+      // uploading does not wait for recording: pieces left over (a stop, a kill, a lost network) go now. Not in a store
+      // build: its data-sync service must be one the person starts (Play's foreground-service rules), 上传's 立即上传
+      if (!store && s['running'] != true && s['uploading'] != true && (s['pending'] ?? 0) > 0 && settings?.token.isNotEmpty == true) {
+        await Recorder.upload();
+      }
+      if (mounted) {
+        setState(() => status = s);
+        fastFor(s);  // a fast transfer: the chip and the panel every [fastEvery], as the device page
+      }
+      // the BLE recorder records by itself: with it as the source the link just runs, no start/stop (a failed start,
+      // e.g. a permission still to grant, is tried again every 30 s)
+      if (ble && !Recorder.hold && s['dfuBusy'] != true && s['running'] != true && settings!.token.isNotEmpty &&
+          DateTime.now().difference(autoStarted).inSeconds >= 30) {
+        autoStarted = DateTime.now();
+        await _start();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    ticker?.cancel();
+    for (final w in loads) {
+      w.timer?.cancel();
+    }
+    rev.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  DateTime autoStarted = DateTime(2000);
+  bool get ble => fakeStatus.isNotEmpty ? status['source'] == 'ble' : settings?.source == 'ble';
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    Recorder.foreground(state == AppLifecycleState.resumed);
+    if (state == AppLifecycleState.resumed) {
+      _slices();
+      debugServer.resume();
+      for (final c in dropped) {
+        final index = webs.indexOf(c);
+        if (index < 0) {
+          c.reload();
+        } else {
+          loads[index].loaded = false;
+        }
+      }
+      dropped.clear();
+      if (page < webs.length && loads[page].loaded) _checkSession(page);
+      // a tab not loaded yet (a system prompt over the first launch, the network back): again now, its retries afresh
+      for (var i = 0; i < webs.length; i++) {
+        if (webs[i] != null && loads[i].unsettled) _retry(i);
+      }
+    }
+    if (state == AppLifecycleState.paused) Recorder.listen(false);  // listening is for the app in front only
+  }
+
+  /// Ask the server for piece lengths; a running recorder switches to them at its next piece.
+  Future<void> _slices() async {
+    final s = settings;
+    if (s == null) return;
+    final got = await Slices.fetch(s);
+    if (got != null && running) await Recorder.slices(got);
+  }
+
+  bool get running => status['running'] == true;
+  bool get connected => status['connected'] == true;  // the BLE recorder's link
+
+  /// Bumped by every setState: the status sheet is a route of its own, outside this build, and rebuilds on it.
+  final rev = ValueNotifier(0);
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    rev.value++;
+  }
+
+  /// The tab a web path belongs to: 时间线 (the feed, one conversation, the calendar, the todos), 实时 (the live
+  /// captions), 人物 (the list and one person), 我的 (the web /me). null: none in particular (stay where it is: 进度,
+  /// 设备...)
+  static int? _tabOf(String path) =>
+      path == '/' || path == '/conversations' || path.startsWith('/c/') || path == '/calendar' || path == '/todos' ? 0
+      : path == '/live' ? 1
+      : path == '/speakers' || path.startsWith('/p/') ? 2
+      : path == '/me' ? 3 : null;
+
+  /// A tab's WebView went to another tab's page (实时's last conversation opens in 时间线): that tab shows it, and this one
+  /// steps back to where it was. A page is a tab, not a place inside one.
+  void _follow(int tab, String url) {
+    final to = _tabOf(Uri.parse(url).path);
+    if (to == null || to == tab) return;
+    if (to < webs.length) (webs[to] ??= _web(tab: to)).loadRequest(_url(Uri.parse(url).path));
+    _show(to);
+    final c = webs[tab]!;
+    c.canGoBack().then((b) => b ? c.goBack() : c.loadRequest(_url(paths[tab])));
+  }
+
+  WebViewController _web({int? tab}) {
+    // the web pages play audio from script (the conversation player's next window, a seek): no tap needed for that
+    // the microphone for a page's getUserMedia (问 AI's hold-to-talk, /record) once the app has it: Android's WebView
+    // refuses without this, iOS's would ask again for each page on top of the app's own prompt
+    late final WebViewController c;
+    c = WebViewController.fromPlatformCreationParams(
+        WebViewPlatform.instance is WebKitWebViewPlatform
+            ? WebKitWebViewControllerCreationParams(allowsInlineMediaPlayback: true, mediaTypesRequiringUserAction: const {})
+            : const PlatformWebViewControllerCreationParams(),
+        onPermissionRequest: (r) async {
+          final own = sameOrigin(await c.currentUrl(), settings?.server ?? '');
+          final ok = own && r.types.difference({WebViewPermissionResourceType.microphone}).isEmpty && mounted && await micPermission(context);
+          ok ? r.grant() : r.deny();
+        });
+    c.setBackgroundColor(Colors.transparent);  // the scaffold shows through until the page paints (no white flash in dark mode)
+    final p = c.platform;
+    if (p is AndroidWebViewController) {
+      p.setMediaPlaybackRequiresUserGesture(false);
+      // a page's <input type=file> (导入录音): Android's WebView opens no picker by itself (iOS's does)
+      p.setOnShowFileSelector((s) => Recorder.pickFiles(s.mode == FileSelectorMode.openMultiple, s.acceptTypes));
+    }
+    if (p is WebKitWebViewController) p.setInspectable(true);  // Safari's Develop menu on a Mac the phone trusts
+    if (p is WebKitWebViewController) p.setAllowsBackForwardNavigationGestures(true);  // iOS: swipe from the left edge = back
+    if (ua != null) c.setUserAgent(ua);
+    return c
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..clearCache()  // the page changes with server deploys
+      // the app's own pages from a page's button (web lib/app.ts openNative)
+      ..addJavaScriptChannel('AllDayRec', onMessageReceived: (m) async {
+        if (!mounted || !sameOrigin(await c.currentUrl(), settings?.server ?? '') || !mounted) return;
+        if (m.message == 'session-expired' && tab != null && webs[tab] == c) {
+          if (!loads[tab].failed) _renew(tab);
+          return;
+        }
+        _native(m.message);
+      })
+      // the web page hides its own navigation in the app: it reads ua; an older server's page only Android's own mark
+      ..setNavigationDelegate(NavigationDelegate(
+          onNavigationRequest: (r) => navigation(r, settings?.server ?? '', (u) => Recorder.open(u).ignore(),
+              loaded: tab == null || loads[tab].loaded,
+              failed: tab == null ? null : () {
+                loads[tab].blocked();
+                if (mounted) _failed(tab);
+              }),
+          onPageStarted: tab == null ? null : (_) => loads[tab].started(),
+          onPageFinished: (url) async {
+            c.runJavaScript("document.documentElement.classList.add('in-app')").ignore();
+            if (tab == null || !mounted || webs[tab] != c) return;
+            final load = loads[tab];
+            if (sameOrigin(url, settings?.server ?? '')) {
+              final expired = await c.runJavaScriptReturningResult(
+                  "document.contentType === 'text/plain' && document.body.innerText.trim().startsWith('token required:')")
+                  .timeout(const Duration(seconds: 3)).catchError((_) => false);
+              if (!mounted || load != loads[tab] || webs[tab] != c) return;
+              if (expired == true || expired == 1 || expired == 'true') {
+                _renew(tab);
+                return;
+              }
+            }
+            setState(load.finished);
+          },
+          onWebResourceError: (e) {
+            if (tab != null && mounted && loads[tab].error(e)) return _failed(tab);
+            // iOS ended the page's web process (memory, or idle for hours): reload, in front now, else on coming back
+            if (e.errorType != WebResourceErrorType.webContentProcessTerminated) return;
+            if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+              if (tab == null) {
+                c.reload();
+              } else {
+                _reloadSigned(tab);
+              }
+            } else {
+              dropped.add(c);
+            }
+          },
+          onUrlChange: tab == null ? null : (u) => u.url != null ? _follow(tab, u.url!) : null));
+  }
+
+  Uri _url(String path) => Uri.parse(settings!.server).replace(path: path, queryParameters: {'token': settings!.token});
+
+  void _reloadSigned(int tab) {
+    if (settings?.token.isNotEmpty != true || webs[tab] == null) return;
+    webs[tab]!.loadRequest(_url(paths[tab]));
+  }
+
+  void _renew(int tab) {
+    final w = loads[tab];
+    w.authRequired();
+    _failed(tab); // bounded retries, including if the saved credential was actually revoked
+  }
+
+  void _checkSession(int tab) {
+    // A live page can lose the session while in the background. Never pass credentials into JS.
+    if (!loads[tab].loaded || loads[tab].failed) return;
+    webs[tab]?.runJavaScript("""
+      window.dispatchEvent(new Event('app-visible'));
+      fetch('/api/status', {cache:'no-store', mode:'same-origin', redirect:'error'})
+        .then(r => { if (r.status === 401) AllDayRec.postMessage('session-expired') })
+        .catch(() => {});
+    """).ignore();
+  }
+
+  Future<void> _loadWeb() async {
+    if (settings!.token.isEmpty) return;
+    if (ua == null) {
+      // the system's own (iOS reads it from a script in the page): without it, no mark rather than tabs that never load.
+      // '' not null on a timeout: Android's future is a Future<String>, so a null from catchError throws (and no tab loads)
+      final base = await (webs[0] ??= _web(tab: 0)).getUserAgent().timeout(const Duration(seconds: 3)).catchError((_) => '');
+      if (base != null && base.isNotEmpty) {
+        ua = '$base AllDayRecApp/${await Recorder.version()} (${defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android'})'
+            '${reportEmail.isEmpty ? '' : ' AllDayRecReport/${Uri.encodeComponent(reportEmail)}'}';  // web lib/app.ts reportOf
+      }
+    }
+    for (var i = 0; i < webs.length; i++) {
+      loads[i].timer?.cancel();
+      loads[i] = WebLoad();  // another server or token: what loaded before says nothing
+      final w = webs[i] ??= _web(tab: i);
+      if (ua != null) w.setUserAgent(ua);
+      w.loadRequest(_url(paths[i]));
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// A page's button for one of the app's own pages (web lib/app.ts openNative): add-recorder, or record (this phone's
+  /// microphone starts, if it is the source, and the status panel opens on it).
+  Future<void> _native(String page) async {
+    if (!mounted || settings == null) return;
+    if (page == 'add-recorder') {
+      final bound = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const AddRecorderPage()));
+      if (bound == true) await _setSource('ble');
+    } else if (page == 'record') {
+      if (!ble && !running) await _start();
+      if (mounted) _statusSheet();
+    }
+  }
+
+  /// A tab's load failed: its cover shows, and it is tried again after a while (if still failed and in front then).
+  void _failed(int i) {
+    final w = loads[i];
+    setState(() {});
+    w.timer?.cancel();
+    final wait = w.nextRetry();
+    if (wait == null) return;
+    w.timer = Timer(wait, () {
+      if (mounted && w == loads[i] && w.due(WidgetsBinding.instance.lifecycleState)) _load(i);
+    });
+  }
+
+  /// Refresh, a tap on the cover, coming back to the front: loaded again, the retries by itself afresh.
+  void _retry(int i) {
+    loads[i].timer?.cancel();
+    loads[i].attempts = 0;
+    if (i == 1 || loads[i].failed) {
+      _reloadSigned(i);
+    } else {
+      _load(i);
+    }
+  }
+
+  void _load(int i) => loads[i].load(reload: webs[i]!.reload, fromStart: () => webs[i]!.loadRequest(_url(paths[i])));
+
+  /// One of 我的's entries, over the bottom bar; back (the key or the app bar's arrow) comes back to 我的.
+  void _open(String title, Widget body) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: body)));
+
+  /// A web page (设备状态与更多: /me) in a WebView of its own, there while open;
+  /// back (the key or the app bar's arrow) closes a dialog on the page, then goes through its history, as in the tabs' WebViews.
+  void _openWeb(String title, String path) {
+    final c = _web()..loadRequest(_url(path));
+    _open(title, PopScope(canPop: false, onPopInvokedWithResult: (didPop, _) async {
+      if (didPop) return;
+      if (await _closeDialog(c)) return;
+      if (await c.canGoBack()) return c.goBack();
+      if (mounted) Navigator.pop(context);
+    }, child: WebViewWidget(controller: c)));
+  }
+
+  Future<void> _saved() async {
+    await settings!.save();
+    await Recorder.account(settings!.server, settings!.token);
+    _loadWeb();
+    // the source changed under a running recorder: stop it; with the BLE recorder as the new source the ticker starts it
+    final changed = running && status['source'] != settings!.source;
+    if (changed) await _stop();
+    autoStarted = DateTime(2000);
+    if (!mounted) return;
+    Navigator.popUntil(context, (r) => r.isFirst);
+    final l = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(running && !changed ? l.savedNextRecording : l.saved), behavior: SnackBarBehavior.floating));
+    setState(() => page = 0);
+  }
+
+  /// The recorder page binds (ble) or unbinds (mic): the source follows, a running recorder of the other source stops;
+  /// with the BLE recorder the ticker starts the link.
+  Future<void> _setSource(String source) async {
+    settings!.source = source;
+    await settings!.save();
+    if (running && status['source'] != source) await _stop();
+    autoStarted = DateTime(2000);
+    if (mounted) setState(() {});
+  }
+
+  /// Shows a tab. The page leaving stays alive and, to the browser, visible: it is told so its sound stops.
+  void _show(int to) {
+    if (to == page) return;
+    if (page < webs.length) webs[page]?.runJavaScript("window.dispatchEvent(new Event('app-hidden'))");
+    setState(() => page = to);
+    if (to < webs.length) _checkSession(to);
+  }
+
+  /// Back with a sheet or dialog open on the page (a `<dialog>`: 问 AI, a sentence's menu, /record's 离开吗) closes it, as
+  /// back does in Chrome: its cancel event, then close; also one in an embedded page (/record's captions). True if one
+  /// was open; a page that cannot answer within a second has none.
+  Future<bool> _closeDialog(WebViewController c) async {
+    try {
+      final r = await c
+          .runJavaScriptReturningResult("(d=>d?(d.dispatchEvent(new Event('cancel')),d.open&&d.close(),1):0)"
+              "(document.querySelector('dialog[open]')||document.querySelector('iframe')?.contentDocument?.querySelector('dialog[open]'))")
+          .timeout(const Duration(seconds: 1));  // a hung page must not swallow back: the arrow is the only way out
+      return r == 1 || r == '1' || r == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _back() async {  // back key: a dialog on the page, then history inside its WebView, then 时间线, then leave
+    final w = page < webs.length ? webs[page] : null;
+    if (w != null && await _closeDialog(w)) return;
+    if (w != null && await w.canGoBack()) return w.goBack();
+    if (page != 0) return _show(0);
+    SystemNavigator.pop();
+  }
+
+  Future<void> _start() async {
+    final l = AppLocalizations.of(context);
+    if (settings!.source == 'mic' && !await micPermission(context)) return setState(() => note = l.noMicPermission);
+    note = '';
+    try {
+      final s = settings!;
+      await Recorder.start(server: s.server, token: s.token, device: s.device, archive: s.archive, source: s.source,
+          slices: await Slices.fetch(s) ?? await Slices.cached());
+    } on PlatformException catch (e) {
+      setState(() => note = l.cannotStartRecording(platformText(context, e)));
+    }
+  }
+
+  Future<void> _stop() async {
+    setState(() => stopping = true);
+    await Recorder.stop();
+    while ((await Recorder.status())['running'] == true) {
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+    setState(() => stopping = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme, l = AppLocalizations.of(context);
+    final titles = [l.tabTimeline, l.tabLive, l.tabPeople, l.tabMe];
+    final sync = syncSpec(status);
+    final backlog = ble && status['connected'] == true && pauseLeftMin(status) == 0 &&
+        sync.phase != 'wifi' && sync.totalKb == 0 && (sync.owedS > 0 || sync.phase == 'stuck');
+    return PopScope(canPop: false, onPopInvokedWithResult: (didPop, _) => didPop ? null : _back(), child: Scaffold(
+      appBar: AppBar(
+        title: Text(titles[page]),
+        actionsPadding: const EdgeInsets.only(right: 8),  // the chip alone (我的) off the edge
+        actions: [
+          if (settings != null && backlog)
+            Text(l.localeName.startsWith('zh') ? '待补' : 'Pending',
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+          if (settings != null)
+            StatusChip(status: status, ble: ble, stopping: stopping, onPressed: _statusSheet,
+                warn: status['error'] != null || status['note'] != null || note.isNotEmpty),
+          if (page < webs.length && webs[page] != null)  // the WebView can get stuck
+            IconButton(icon: const Icon(CupertinoIcons.arrow_clockwise, size: 19), tooltip: l.refresh, visualDensity: VisualDensity.compact, onPressed: () => _retry(page)),
+        ],
+      ),
+      body: settings == null
+          ? const Center(child: CircularProgressIndicator())
+          : Column(children: [
+              if (ble && BeanPower.supports(status)) BeanPower(status: status),
+              UpdateBanner(key: updates), Expanded(child: IndexedStack(index: page, children: [  // keeps the WebView alive across pages
+              for (final (i, w) in webs.indexed)
+                w == null ? _Empty(onSetup: _openSettings) : Stack(children: [
+                  WebViewWidget(controller: w),
+                  if (loads[i].failed) Positioned.fill(child: LoadFailed(onRetry: () => _retry(i))),  // over Android's error page too
+                ]),
+              _me(cs),
+            ]))]),
+      bottomNavigationBar: settings == null ? null : NavigationBar(
+        selectedIndex: page,
+        onDestinationSelected: _show,
+        destinations: [
+          NavigationDestination(icon: const Icon(CupertinoIcons.clock), selectedIcon: const Icon(CupertinoIcons.clock_fill), label: titles[0]),
+          NavigationDestination(icon: const Icon(CupertinoIcons.mic), selectedIcon: const Icon(CupertinoIcons.mic_fill), label: titles[1]),
+          NavigationDestination(icon: const Icon(CupertinoIcons.person_2), selectedIcon: const Icon(CupertinoIcons.person_2_fill), label: titles[2]),
+          NavigationDestination(icon: const Icon(CupertinoIcons.person_crop_circle), selectedIcon: const Icon(CupertinoIcons.person_crop_circle_fill), label: titles[3]),
+        ],
+      ),
+    ));
+  }
+
+  void _openSettings() => _open(AppLocalizations.of(context).settings, SettingsPage(settings: settings!, onSaved: _saved));
+  void _openRecorder() => _open(AppLocalizations.of(context).recorder, RecorderPage(onSource: _setSource));
+
+  /// 我的: this phone, and the native pages.
+  Widget _me(ColorScheme cs) {
+    final s = settings!, l = AppLocalizations.of(context);
+    Widget entry(IconData icon, String title, VoidCallback onTap, [String? sub, VoidCallback? onLongPress]) => ListTile(
+        leading: Icon(icon, size: 22), title: Text(title), subtitle: sub == null ? null : Text(sub), onTap: onTap, onLongPress: onLongPress,
+        trailing: Icon(CupertinoIcons.chevron_right, size: 15, color: cs.onSurfaceVariant));
+    return ListView(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10), children: [
+      ListTile(
+        leading: Icon(Icons.smartphone_rounded, size: 26, color: cs.onSurface),
+        title: Text(s.device, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+        subtitle: Text(s.token.isEmpty ? l.notSignedIn : Uri.tryParse(s.server)?.host ?? s.server),
+      ),
+      const Divider(),
+      entry(Icons.bluetooth_outlined, l.recorder, _openRecorder),
+      entry(Icons.devices_outlined, l.deviceStatusAndMore, s.token.isEmpty ? _openSettings : () => _openWeb(l.deviceStatusAndMore, '/me'),
+          l.deviceStatusAndMoreSub),
+      entry(Icons.cloud_upload_outlined, l.upload, () => _open(l.upload, UploadPage(settings: s))),
+      entry(Icons.settings_outlined, l.settings, _openSettings),
+      entry(Icons.info_outline, l.about, () => showAboutDialog(context: context, applicationName: 'AllDayRec', applicationVersion: version),
+          version, () => toggleDebug(context)),  // the debug interface (debug_server.dart)
+      entry(Icons.privacy_tip_outlined, l.privacyPolicy, () => openPrivacyPolicy(context)),
+      entry(Icons.system_update_outlined, l.checkUpdate, () => updates.currentState?.checkNow(version)),
+    ]);
+  }
+
+  /// Xiaomi's cleanup force-stopped the app, and the link with it, until it was opened now: told once, with how to keep
+  /// it from happening again.
+  void _cleaned(int at) => showDialog(context: context, builder: (c) {
+        final l = AppLocalizations.of(c);
+        return AlertDialog(
+          title: Text(l.cleanedTitle),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(l.cleanedBody(TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(at)).format(c))),
+            const SizedBox(height: 12),
+            Text(l.xiaomiLockHow),
+            const SizedBox(height: 16),
+            xiaomiButtons(l),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(l.gotIt))],
+        );
+      });
+
+  /// The recording's status panel, from the top bar's chip: what goes on in words, the recorder's battery, what is
+  /// left to catch up and its signal, pause or start/stop, and the recorder page.
+  void _statusSheet() => showModalBottomSheet(
+        context: context,
+        showDragHandle: true,
+        backgroundColor: Theme.of(context).colorScheme.surface,  // the tiles' cards (surfaceContainerLow) stand out on it
+        builder: (sheet) => ListenableBuilder(
+          listenable: rev,
+          builder: (_, _) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _panelHeader(sheet),
+                ...ble ? _bleBody(sheet) : _micBody(sheet),
+                const SizedBox(height: 4),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  leading: const Icon(Icons.bluetooth_outlined),
+                  title: Text(AppLocalizations.of(sheet).deviceDetails),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    _openRecorder();
+                  },
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  /// What records, what it does in a few words (the chip's line), and what went wrong.
+  Widget _panelHeader(BuildContext context) {
+    final s = status, hw = (s['hw'] as Map?) ?? {}, l = AppLocalizations.of(context), t = Theme.of(context), cs = t.colorScheme;
+    final c = chipSpec(context, s, ble: ble, stopping: stopping), y = syncSpec(s);
+    final away = ble && !connected && (s['link'] as Map?)?['code'] == 'away';
+    final warn = [
+      if (s['error'] != null) l.recordingError(nativeText(context, s['error'])),
+      if (s['note'] != null) nativeText(context, s['note']),  // also when stopped: iOS reports leftovers sent after a kill
+      if (!ble && running && s['interruptedAt'] != null)
+        l.interruptedRecovered(TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(s['interruptedAt'])).format(context)),
+      if (note.isNotEmpty) note,
+    ];
+    final small = t.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      CircleAvatar(radius: 22, backgroundColor: c.color.withValues(alpha: 0.14), child: Icon(c.icon, color: c.color)),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(ble ? (hw['name'] ?? hw['model'] ?? l.recorder) as String : l.phoneMic,
+              style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+          Text(c.line, style: t.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+          if (away && pauseLeftMin(s) == 0) Text(l.awayHelp, style: small),  // it records to its card meanwhile (not while paused)
+          if (ble && y.totalKb > 0) ...[  // LIVE goes on while the backlog is read; before LIVE only the file being recorded
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: connected || y.phase == 'wifi' ? y.doneKb / y.totalKb : null, borderRadius: BorderRadius.circular(2)),
+          ],
+          for (final w in warn) Text(w, style: small?.copyWith(color: cs.error), maxLines: 2, overflow: TextOverflow.ellipsis),
+        ]),
+      ),
+    ]);
+  }
+
+  /// The BLE recorder as the source: nothing to start or stop; its battery, what is left to catch up, its signal (each
+  /// when known: the link keeps the last read, greyed while away), and its pause.
+  List<Widget> _bleBody(BuildContext context) {
+    final s = status, hw = (s['hw'] as Map?) ?? {}, l = AppLocalizations.of(context), cs = Theme.of(context).colorScheme;
+    final battery = hw['battery'] as int?, rssi = hw['rssi'] as int?, y = syncSpec(s), eta = y.etaS;
+    final left = y.totalKb - y.doneKb, pending = (s['pending'] as num?) ?? 0;
+    final owed = y.owedS > 0 ? y.owedS : y.stuckS;  // a bean's recording not on the phone yet (beanOwed)
+    final syncing = const ['catching', 'wifi', 'stuck'].contains(y.phase);  // as the top bar's chip
+    final pausedMin = pauseLeftMin(s);
+    final bean = (hw['name'] as String?)?.startsWith('D3200-') == true;  // a Feishu recorder bean: its own button, no pause of ours
+    final tiles = [
+      if (battery != null)
+        statTile(context,
+            icon: hw['charge'] == 'charging' ? Icons.battery_charging_full_rounded : batteryIcon(battery),
+            color: connected ? batteryColor(cs, battery) : cs.outline, label: l.battery, value: '$battery%',
+            sub: connected ? powerText(l, hw) : null),
+      if (connected || syncing)
+        statTile(context,
+            icon: Icons.cloud_upload_rounded, color: syncing || owed > 0 || pending > 0 ? cs.primary : Colors.green.shade600,
+            label: l.backlog,
+            value: y.totalKb > 0 ? sizeText(left) : owed > 0 ? durationText(l, owed)
+                : pending > 0 ? sizeText(((s['pendingBytes'] as num?) ?? 0) ~/ 1024) : l.allSynced,
+            sub: [
+              if (y.held == 'recording') l.beanHeldRecording,  // on the bean till it stops (BeanSync.ledger())
+              if (y.held == 'live') l.beanHeldLive,
+              if (y.phase == 'stuck') l.beanStuck,
+              if (syncing && eta != null && eta > 0) l.aboutTime(durationText(l, eta)),
+              if (pending > 0) l.piecesPending(pending),
+            ].join(' · ')),
+      if (connected && rssi != null)
+        statTile(context,
+            icon: [Icons.signal_cellular_alt_1_bar_rounded, Icons.signal_cellular_alt_2_bar_rounded, Icons.signal_cellular_alt_rounded][signalLevel(rssi)],
+            color: signalLevel(rssi) == 0 ? Colors.orange.shade700 : cs.primary, label: l.signal,
+            value: [l.signalWeak, l.signalFair, l.signalStrong][signalLevel(rssi)], sub: '$rssi dBm'),
+    ];
+    return [
+      ..._tileRow(tiles),
+      if (connected && !bean) ...[
+        const SizedBox(height: 12),
+        Align(alignment: AlignmentDirectional.centerStart, child: PauseButton(paused: pausedMin > 0, onDone: _pauseNote, labels: true)),
+      ],
+    ];
+  }
+
+  /// The panel's tiles, three to a row: each keeps its width when another is absent.
+  static List<Widget> _tileRow(List<Widget> tiles) => [
+        if (tiles.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, w) in tiles.indexed) ...[if (i > 0) const SizedBox(width: 8), w],
+            for (var i = tiles.length; i < 3; i++) ...[const SizedBox(width: 8), const Spacer()],
+          ])),
+        ],
+      ];
+
+  void _pauseNote(PlatformException? e) {
+    if (e != null && mounted) setState(() => note = platformText(context, e));
+  }
+
+  /// This phone's microphone as the source: what waits to be uploaded, and start/stop here.
+  List<Widget> _micBody(BuildContext context) {
+    final s = status, l = AppLocalizations.of(context), cs = Theme.of(context).colorScheme, n = (s['pending'] as num?) ?? 0;
+    return [
+      ..._tileRow([
+        if (n > 0)
+          statTile(context, icon: Icons.cloud_upload_rounded, color: cs.primary, label: l.toUpload,
+              value: sizeText(((s['pendingBytes'] as num?) ?? 0) ~/ 1024),
+              sub: s['uploading'] == true && !running ? l.uploadingLeftover(n) : l.piecesPending(n)),
+      ]),
+      const SizedBox(height: 12),
+      FilledButton.icon(
+        style: FilledButton.styleFrom(backgroundColor: running ? recordingRed : null, minimumSize: const Size.fromHeight(48)),
+        onPressed: stopping ? null : (running ? _stop : _start),
+        icon: Icon(running ? Icons.stop_rounded : Icons.mic_rounded),
+        label: Text(running ? l.stop : l.startRecording),
+      ),
+    ];
+  }
+}
+
+/// A tab whose page did not load: 「加载失败，点重试」 instead of a blank page.
+class LoadFailed extends StatelessWidget {
+  final VoidCallback onRetry;
+  const LoadFailed({super.key, required this.onRetry});
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: InkWell(
+          onTap: onRetry,
+          child: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.cloud_off_outlined, size: 40, color: Theme.of(context).colorScheme.outline),
+              const SizedBox(height: 12),
+              Text(AppLocalizations.of(context).pageLoadFailed),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _Empty extends StatelessWidget {
+  final VoidCallback onSetup;
+  const _Empty({required this.onSetup});
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.key_outlined, size: 40, color: Theme.of(context).colorScheme.outline),
+          const SizedBox(height: 12),
+          Text(AppLocalizations.of(context).emptyNotSignedIn),
+          const SizedBox(height: 12),
+          OutlinedButton(onPressed: onSetup, child: Text(AppLocalizations.of(context).goToSettings)),
+        ]),
+      );
+}
