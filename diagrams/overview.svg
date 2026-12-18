@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="845" viewBox="0 0 720 845" role="img" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title>我把哪些资料接到了一起？</title><desc>三条路径。录音、微信和导入的资料各自归档。检索时回到原文。主动提醒只看批准的材料。</desc>
+<rect x="0" y="0" width="720" height="845" rx="25" fill="#f6f6f1"/>
+<text x="36" y="53" font-size="24" font-weight="720" text-anchor="start" fill="#086c56">JARVIS   /   系统全景</text>
+<text x="34" y="109" font-size="40" font-weight="750" text-anchor="start" fill="#152d3f">我把哪些资料接到了一起？</text>
+<rect x="30" y="146" width="660" height="70" rx="15" fill="white"/>
+<text x="54" y="192" font-size="29" font-weight="700" text-anchor="start" fill="#086c56">随身录音</text>
+<text x="220" y="192" font-size="28" font-weight="550" text-anchor="start" fill="#152d3f">录音豆 → iPhone → 逐字稿</text>
+<rect x="30" y="231" width="660" height="70" rx="15" fill="white"/>
+<text x="54" y="277" font-size="29" font-weight="700" text-anchor="start" fill="#086c56">微信聊天</text>
+<text x="220" y="277" font-size="28" font-weight="550" text-anchor="start" fill="#152d3f">Air 只读 → 分批传给 Mini</text>
+<rect x="30" y="316" width="660" height="70" rx="15" fill="white"/>
+<text x="54" y="362" font-size="29" font-weight="700" text-anchor="start" fill="#086c56">其他资料</text>
+<text x="220" y="362" font-size="28" font-weight="550" text-anchor="start" fill="#152d3f">飞书会议、Codex、抖音作品</text>
+<path d="M360 398 V432 M348 421 L360 434 L372 421" stroke="#086c56" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="30" y="451" width="660" height="119" rx="20" fill="#152d3f"/>
+<text x="360" y="499" font-size="34" font-weight="700" text-anchor="middle" fill="white">Mac mini  ·  我的资料库</text>
+<text x="360" y="544" font-size="28" font-weight="500" text-anchor="middle" fill="white">保留时间、说话人和原文出处</text>
+<path d="M360 570 V602 H188 V628 M360 602 H532 V628" stroke="#435d70" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="30" y="628" width="319" height="180" rx="20" fill="#e3eeff"/>
+<text x="189" y="680" font-size="32" font-weight="750" text-anchor="middle" fill="#1854bb">我主动查</text>
+<text x="189" y="734" font-size="28" font-weight="600" text-anchor="middle" fill="#152d3f">按人和时间查找</text>
+<text x="189" y="777" font-size="28" font-weight="600" text-anchor="middle" fill="#152d3f">回到原话核实</text>
+<rect x="371" y="628" width="319" height="180" rx="20" fill="#dbf2e9"/>
+<text x="530" y="680" font-size="32" font-weight="750" text-anchor="middle" fill="#086c56">它主动提醒</text>
+<text x="530" y="734" font-size="28" font-weight="600" text-anchor="middle" fill="#152d3f">只看获准的线索</text>
+<text x="530" y="777" font-size="28" font-weight="600" text-anchor="middle" fill="#152d3f">先核实是不是我的事</text>
+</svg>

@@ -1,6 +1,6 @@
 from settings import store_identity, unchanged
 
-"""Air only. Use the installed wechat-use live implementation, never a second reader."""
+"""Air only. Use the installed wechat-cli live implementation, never a second reader."""
 
 import calendar, contextlib, datetime as dt, fcntl, gzip, hashlib, importlib.util, json, os, sqlite3, subprocess, sys, time
 from pathlib import Path
@@ -78,7 +78,7 @@ def setval(c, key, v):
 @contextlib.contextmanager
 def live(c):
     if not WX["live_directory"] or not WX["account"]:
-        raise ValueError("Configure your trusted wechat-use live adapter and account first")
+        raise ValueError("Configure your trusted wechat-cli live adapter and account first")
     LIVE = Path(WX["live_directory"]).expanduser().resolve(strict=True)
     path = LIVE / "wx_use_live.py"
     spec = importlib.util.spec_from_file_location("wx_use_live", path)
@@ -116,7 +116,7 @@ def kind(name):
 
 
 def tables(b, items):
-    # Metadata only, through the very same stat-fenced wechat-use live handle.
+    # Metadata only, through the very same stat-fenced wechat-cli live handle.
     # No chat content SQL. Message rows go exclusively through history/collect_export.
     by_table = {}
     for shard in b.meta()["shards_discovered"]:

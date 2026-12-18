@@ -30,7 +30,7 @@ python3 -B contextctl.py status
 | 已有兼容的授权 live 命令行 | `wechat` | 一次指定一个准确会话和一个日期区间 |
 | 已有兼容的本地 live Python 扩展 | `sync`，可选 `bounds` | 账号核验、目录盘点、活跃度排序、按月回填、断点续传、增量检查 |
 
-采集端使用 [wechat-use](https://github.com/leeguooooo/wechat-use) 的只读接入方式。**这里的 live 是扩展接口**，不能假定任意发行版都包含相同命令和字段。本仓库提供调用端及校验代码，不分发第三方软件、客户端登录材料、密钥提取工具或本机私有扩展。如果已有读者工具只支持文件导出，直接走第一种。
+采集端使用 `wechat-cli live` 的只读接入方式。**这里的 live 是扩展接口**，不能假定任意发行版都包含相同命令和字段。本仓库提供调用端及校验代码，不分发第三方软件、客户端登录材料、密钥提取工具或本机私有扩展。如果已有读者工具只支持文件导出，直接走第一种。
 
 ### 1. 使用导出文件
 
@@ -52,12 +52,14 @@ python3 -B contextctl.py status
 先在采集端确认账号已登录且工具支持授权读取。在私有配置写入经核实的本人标识 `wechat.account`。用该工具的联系人列表确定唯一会话 ID，重名时不要只凭显示名选人。
 
 ```sh
-wechat-use live doctor --json
-wechat-use live export --help
+wechat-cli live doctor --json
+wechat-cli live history --help
 python3 -B contextctl.py wechat '会话ID' --since 2030-04-01 --until 2030-05-01
 ```
 
-未配置扩展目录时，[导入器](../src/ingest.py) 在私有临时目录读取 manifest.json 和 messages.jsonl。清单要能证明时间窗已读完、末页未截断、消息摘要与条数一致。snapshot 还须包含 live、account_wxid、talker、shards_discovered、shards_searched、databases_read 和各分片的 stat_fence_passed。若工具缺少证明字段，程序会拒收。不要伪造清单或关闭检查。
+当前的 `wechat-cli live` 1.1.0 使用 `history`。在本机用 `wechat-cli live status --json` 核对来源，把 `meta.source_id` 写到私有配置的 `wechat.source_id`，保持 `live_directory` 为空。只用准确会话 ID。每页核对来源、会话、时间、发送者与分片覆盖，截断时按时间二分。单秒超过上限会停止。读取期间原库可能变化，不能证明云端历史完整。只在自己的终端查看状态，不要公开输出。
+
+只有使用兼容旧清单合约的扩展才留空 `source_id`。此时[导入器](../src/ingest.py) 在私有临时目录读取 manifest.json 和 messages.jsonl。清单要能证明时间窗已读完、末页未截断、消息摘要与条数一致。snapshot 还须包含 live、account_wxid、talker、shards_discovered、shards_searched、databases_read 和各分片的 stat_fence_passed。若工具缺少证明字段，程序会拒收。不要伪造清单或关闭检查。
 
 ### 3. 开启全会话增量
 
@@ -91,3 +93,20 @@ python3 -B contextctl.py search '讨论的日期有没有变化' --timeline
 未设置模型时，关键词查询仍然可用。已设置但运行环境不完整时，可显式加 --exact。向量采用本地精确余弦距离，查询耗时会随片段数增加。嵌入模块和原始 SQLite 分开设计，同一事务里校验内容指纹。
 
 下一步可读 [双机连接和后台任务](operations.md)。
+
+<a name="creator"></a>
+## 自己的抖音作品和评论
+
+[转换器](../src/creator.py) 只读明确选择的本人档案。先在私有环境中把已核实的作者标识放进 `JARVIS_CREATOR_ID`，核对 `manifest.json` 的 `sec_user_id`。输入目录需要以下结构。
+
+- `data/normalized/videos.json` 是数组，包含 aweme_id、published_at 和 description。日期要带时区。
+- 每个作品可有 `transcripts/作品编号/raw_text.txt` 和 `media/photos/作品编号/ocr.md`。发布文案、机器转写和图文识别分别标注。
+- 可选的 `data/normalized/comments.jsonl` 每行含 aweme_id、comment_id、created_at、content。用 parent_comment_id 和 reply_to_reply_id 保留上下级关系。只有评论的 sec_uid 与本人一致才标为本人。
+
+```sh
+umask 077
+python3 -B src/creator.py "$ARCHIVE" "$CONTEXT_HOME/creator-export.jsonl"
+python3 -B contextctl.py ingest "$CONTEXT_HOME/creator-export.jsonl"
+```
+
+先设置私有档案路径 `ARCHIVE` 和已初始化的数据目录 `CONTEXT_HOME`。输出文件必须是新文件。该步骤只将已有材料放进检索库，不登录创作者中心，也不自动允许模型使用评论。

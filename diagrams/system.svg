@@ -1,98 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="956" viewBox="0 0 1200 956" role="img" aria-labelledby="t d">
-<title id="t">信息从哪里来，判断在哪里发生</title><desc id="d">采集端保留来源。常驻主机负责归档和检索。用户决定下一步。</desc>
-<defs>
-<marker id="a0" orient="auto" markerWidth="12" markerHeight="12" refX="10" refY="6" markerUnits="userSpaceOnUse"><path d="M0 0L12 6L0 12Z" fill="#152840"/></marker>
-<marker id="a1" orient="auto" markerWidth="12" markerHeight="12" refX="10" refY="6" markerUnits="userSpaceOnUse"><path d="M0 0L12 6L0 12Z" fill="#2953BC"/></marker>
-<marker id="a2" orient="auto" markerWidth="12" markerHeight="12" refX="10" refY="6" markerUnits="userSpaceOnUse"><path d="M0 0L12 6L0 12Z" fill="#006F61"/></marker>
-<marker id="a3" orient="auto" markerWidth="12" markerHeight="12" refX="10" refY="6" markerUnits="userSpaceOnUse"><path d="M0 0L12 6L0 12Z" fill="#6740AC"/></marker>
-<marker id="a4" orient="auto" markerWidth="12" markerHeight="12" refX="10" refY="6" markerUnits="userSpaceOnUse"><path d="M0 0L12 6L0 12Z" fill="#B6432F"/></marker>
-<marker id="a5" orient="auto" markerWidth="12" markerHeight="12" refX="10" refY="6" markerUnits="userSpaceOnUse"><path d="M0 0L12 6L0 12Z" fill="#445B71"/></marker>
-</defs>
-<rect width="1200" height="956" fill="#F5F8FB"/>
-<g font-family="Inter, -apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
-<rect x="50" y="38" width="10" height="22" rx="4" fill="#2953BC" stroke="#2953BC" stroke-width="2"/>
-<text x="76" y="56" font-size="18" fill="#2953BC" font-weight="700" text-anchor="start" letter-spacing="2">CONTEXT  /  SYSTEM</text>
-<text x="1148" y="57" font-size="19" fill="#445B71" font-weight="650" text-anchor="end" letter-spacing="1">01   /   03</text>
-<text x="48" y="121" font-size="42" fill="#152840" font-weight="750" text-anchor="start" letter-spacing="0">信息从哪里来，判断在哪里发生</text>
-<text x="50" y="164" font-size="23" fill="#445B71" font-weight="500" text-anchor="start" letter-spacing="0">采集端保留来源。常驻主机负责归档和检索。用户决定下一步。</text>
-<text x="50" y="228" font-size="22" fill="#445B71" font-weight="650" text-anchor="start" letter-spacing="0">来源与采集</text>
-<text x="431" y="228" font-size="22" fill="#445B71" font-weight="650" text-anchor="start" letter-spacing="0">常驻主机</text>
-<text x="842" y="228" font-size="22" fill="#445B71" font-weight="650" text-anchor="start" letter-spacing="0">使用方式</text>
-<rect x="50" y="252" width="311" height="120" rx="18" fill="#FFFFFF" stroke="#D7E1E8" stroke-width="2"/>
-<g transform="translate(72 275) scale(0.92)">
-<path d="M4 4H28Q31 4 31 7V21Q31 24 28 24H15L7 30V24H4Q1 24 1 21V7Q1 4 4 4ZM8 11H24M8 17H18" fill="none" stroke="#006F61" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-</g>
-<text x="116" y="299" font-size="25" fill="#152840" font-weight="700" text-anchor="start" letter-spacing="0">即时通信</text>
-<text x="72" y="341" font-size="21" fill="#445B71" font-weight="500" text-anchor="start" letter-spacing="0">私聊与群聊 · 只读增量</text>
-<rect x="431" y="252" width="330" height="120" rx="18" fill="#FFFFFF" stroke="#D7E1E8" stroke-width="2"/>
-<rect x="449" y="277" width="6" height="24" rx="3" fill="#006F61" stroke="#006F61" stroke-width="2"/>
-<text x="472" y="299" font-size="25" fill="#152840" font-weight="700" text-anchor="start" letter-spacing="0">聊天档案</text>
-<text x="452" y="341" font-size="21" fill="#445B71" font-weight="500" text-anchor="start" letter-spacing="0">核对回执 · 本地建索引</text>
-<path d="M366 312 L421 312" fill="none" stroke="#006F61" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a2)"/>
-<rect x="50" y="396" width="311" height="120" rx="18" fill="#FFFFFF" stroke="#D7E1E8" stroke-width="2"/>
-<g transform="translate(72 419) scale(0.92)">
-<path d="M3 9H14L18 13H31L28 29H3ZM6 6V3H27V9" fill="none" stroke="#2953BC" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-</g>
-<text x="116" y="443" font-size="25" fill="#152840" font-weight="700" text-anchor="start" letter-spacing="0">会议与助手会话</text>
-<text x="72" y="485" font-size="21" fill="#445B71" font-weight="500" text-anchor="start" letter-spacing="0">会议录音 · 记忆与原始对话</text>
-<rect x="431" y="396" width="330" height="120" rx="18" fill="#FFFFFF" stroke="#D7E1E8" stroke-width="2"/>
-<rect x="449" y="421" width="6" height="24" rx="3" fill="#2953BC" stroke="#2953BC" stroke-width="2"/>
-<text x="472" y="443" font-size="25" fill="#152840" font-weight="700" text-anchor="start" letter-spacing="0">按来源检索</text>
-<text x="452" y="485" font-size="21" fill="#445B71" font-weight="500" text-anchor="start" letter-spacing="0">按对象和时间定位原文</text>
-<path d="M366 456 L421 456" fill="none" stroke="#2953BC" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a1)"/>
-<rect x="50" y="540" width="311" height="120" rx="18" fill="#FFFFFF" stroke="#D7E1E8" stroke-width="2"/>
-<g transform="translate(72 563) scale(0.92)">
-<path d="M2 14V19M8 9V23M14 2V30M20 7V26M26 11V21M32 14V18" fill="none" stroke="#B6432F" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-</g>
-<text x="116" y="587" font-size="25" fill="#152840" font-weight="700" text-anchor="start" letter-spacing="0">随身录音</text>
-<text x="72" y="629" font-size="21" fill="#445B71" font-weight="500" text-anchor="start" letter-spacing="0">录音设备经手机传入</text>
-<rect x="431" y="540" width="330" height="120" rx="18" fill="#FFFFFF" stroke="#D7E1E8" stroke-width="2"/>
-<rect x="449" y="565" width="6" height="24" rx="3" fill="#B6432F" stroke="#B6432F" stroke-width="2"/>
-<text x="472" y="587" font-size="25" fill="#152840" font-weight="700" text-anchor="start" letter-spacing="0">分段转写</text>
-<text x="452" y="629" font-size="21" fill="#445B71" font-weight="500" text-anchor="start" letter-spacing="0">区分临时字幕与定稿</text>
-<path d="M366 600 L421 600" fill="none" stroke="#B6432F" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a4)"/>
-<rect x="50" y="684" width="311" height="120" rx="18" fill="#FFFFFF" stroke="#D7E1E8" stroke-width="2"/>
-<g transform="translate(72 707) scale(0.92)">
-<path d="M2 8Q2 5 5 5H27Q30 5 30 8V27Q30 30 27 30H5Q2 30 2 27ZM9 2V9M23 2V9M2 14H30M9 21H15" fill="none" stroke="#6740AC" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-</g>
-<text x="116" y="731" font-size="25" fill="#152840" font-weight="700" text-anchor="start" letter-spacing="0">日历与内容互动</text>
-<text x="72" y="773" font-size="21" fill="#445B71" font-weight="500" text-anchor="start" letter-spacing="0">日程变化 · 作品与评论</text>
-<rect x="431" y="684" width="330" height="120" rx="18" fill="#FFFFFF" stroke="#D7E1E8" stroke-width="2"/>
-<rect x="449" y="709" width="6" height="24" rx="3" fill="#6740AC" stroke="#6740AC" stroke-width="2"/>
-<text x="472" y="731" font-size="25" fill="#152840" font-weight="700" text-anchor="start" letter-spacing="0">事件检查</text>
-<text x="452" y="773" font-size="21" fill="#445B71" font-weight="500" text-anchor="start" letter-spacing="0">先检查变化，再决定推理</text>
-<path d="M366 744 L421 744" fill="none" stroke="#6740AC" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a3)"/>
-<rect x="842" y="252" width="308" height="264" rx="18" fill="#E9F0FF" stroke="#C0D3FB" stroke-width="2"/>
-<g transform="translate(868 282) scale(1)">
-<path d="M24 13A11 11 0 1 1 2 13A11 11 0 1 1 24 13M21 21L31 31" fill="none" stroke="#2953BC" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-</g>
-<text x="918" y="309" font-size="28" fill="#2953BC" font-weight="700" text-anchor="start" letter-spacing="0">按需回查</text>
-<path d="M868 337h253" fill="none" stroke="#C0D3FB" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="875" cy="373" r="4" fill="#2953BC"/>
-<text x="893" y="381" font-size="22" fill="#152840" font-weight="500" text-anchor="start" letter-spacing="0">限定对象与时间</text>
-<circle cx="875" cy="422" r="4" fill="#2953BC"/>
-<text x="893" y="430" font-size="22" fill="#152840" font-weight="500" text-anchor="start" letter-spacing="0">融合原词与语义结果</text>
-<circle cx="875" cy="471" r="4" fill="#2953BC"/>
-<text x="893" y="479" font-size="22" fill="#152840" font-weight="500" text-anchor="start" letter-spacing="0">打开原话核实归属</text>
-<path d="M766 312 L834 312" fill="none" stroke="#2953BC" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a1)"/>
-<path d="M766 456 L834 456" fill="none" stroke="#2953BC" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a1)"/>
-<rect x="842" y="540" width="308" height="264" rx="18" fill="#F0ECFD" stroke="#D9CEF8" stroke-width="2"/>
-<g transform="translate(868 570) scale(1)">
-<path d="M3 24Q6 20 6 14C6 0 26 0 26 14Q26 20 29 24ZM12 28Q16 33 20 28" fill="none" stroke="#6740AC" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-</g>
-<text x="918" y="597" font-size="28" fill="#6740AC" font-weight="700" text-anchor="start" letter-spacing="0">主动判断</text>
-<path d="M868 625h253" fill="none" stroke="#D9CEF8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="875" cy="661" r="4" fill="#6740AC"/>
-<text x="893" y="669" font-size="22" fill="#152840" font-weight="500" text-anchor="start" letter-spacing="0">只用获准的线索</text>
-<circle cx="875" cy="710" r="4" fill="#6740AC"/>
-<text x="893" y="718" font-size="22" fill="#152840" font-weight="500" text-anchor="start" letter-spacing="0">复核本人责任与时机</text>
-<circle cx="875" cy="759" r="4" fill="#6740AC"/>
-<text x="893" y="767" font-size="22" fill="#152840" font-weight="500" text-anchor="start" letter-spacing="0">跳过、备忘或提醒</text>
-<path d="M766 600 L834 600" fill="none" stroke="#6740AC" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a3)"/>
-<path d="M766 744 L834 744" fill="none" stroke="#6740AC" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a3)"/>
-<path d="M596 539 L596 519" fill="none" stroke="#2953BC" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a1)"/>
-<rect x="50" y="848" width="1100" height="74" rx="15" fill="#152840" stroke="#152840" stroke-width="2"/>
-<text x="80" y="895" font-size="23" fill="#8CE6D4" font-weight="700" text-anchor="start" letter-spacing="0">权限边界</text>
-<text x="225" y="895" font-size="22" fill="#FFFFFF" font-weight="500" text-anchor="start" letter-spacing="0">聊天归档供用户查询。授权范围之外的资料不会自动进入提醒或复盘。</text>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="744" viewBox="0 0 720 744" role="img" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title>一句话，怎么回到我手机上？</title><desc>录音豆经手机把音频发给 Mac mini。手机发起问题并查看回答。</desc>
+<rect x="0" y="0" width="720" height="744" rx="25" fill="#f6f6f1"/>
+<text x="36" y="53" font-size="24" font-weight="720" text-anchor="start" fill="#086c56">JARVIS   /   02    设备分工</text>
+<text x="34" y="109" font-size="40" font-weight="750" text-anchor="start" fill="#152d3f">一句话，怎么回到我手机上？</text>
+<path d="M72 193 v154" stroke="#9db9b3" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="72" cy="190" r="32" fill="#086c56"/>
+<text x="72" y="201" font-size="31" font-weight="700" text-anchor="middle" fill="white">1</text>
+<text x="130" y="183" font-size="31" font-weight="700" text-anchor="start" fill="#086c56">录音豆和 iPhone</text>
+<text x="130" y="229" font-size="29" font-weight="600" text-anchor="start" fill="#152d3f">录音豆收音，手机分段上传。</text>
+<text x="130" y="268" font-size="27" font-weight="500" text-anchor="start" fill="#435d70">网络断了，先在本地保留音频。</text>
+<path d="M72 347 v154" stroke="#9db9b3" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="72" cy="344" r="32" fill="#086c56"/>
+<text x="72" y="355" font-size="31" font-weight="700" text-anchor="middle" fill="white">2</text>
+<text x="130" y="337" font-size="31" font-weight="700" text-anchor="start" fill="#086c56">Mac mini</text>
+<text x="130" y="383" font-size="29" font-weight="600" text-anchor="start" fill="#152d3f">存下录音，按时间转成文字。</text>
+<text x="130" y="422" font-size="27" font-weight="500" text-anchor="start" fill="#435d70">人名听错了，我可以回听、改正。</text>
+<circle cx="72" cy="498" r="32" fill="#086c56"/>
+<text x="72" y="509" font-size="31" font-weight="700" text-anchor="middle" fill="white">3</text>
+<text x="130" y="491" font-size="31" font-weight="700" text-anchor="start" fill="#086c56">我在手机上问 Jarvis</text>
+<text x="130" y="537" font-size="29" font-weight="600" text-anchor="start" fill="#152d3f">它从提问前后找出相关的几句，</text>
+<text x="130" y="576" font-size="27" font-weight="500" text-anchor="start" fill="#435d70">交给配置好的模型，回答回到手机。</text>
+<rect x="30" y="622" width="660" height="94" rx="20" fill="#152d3f"/>
+<text x="360" y="681" font-size="29" font-weight="650" text-anchor="middle" fill="white">微信和飞书另行接入，录音不依赖它们。</text>
 </svg>

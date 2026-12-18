@@ -39,7 +39,7 @@ exec python3 -B "$HOME/context-architecture/contextctl.py" "$@"
 | JARVIS_ACTIONS | 逗号分隔，可选 wechat_read、feishu、calendar、computer |
 | JARVIS_COLLECTOR | 仅在启用微信只读查询时填写已核实的采集端 SSH 别名 |
 
-语音产生任务草稿。用户核对预览后提交一次性确认。微信只支持指定联系人、指定日期的读取，不提供发送命令。将 [采集端桥接程序](../src/recording/bridge/read.py) 安装在采集账户的 `~/.local/share/jarvis-air/read.py`，可执行的 wechat-use 放在该账户的 `~/.local/bin`。它要求 live contacts 和 live history，重名时停止。该通道只返回最近 30 条的有限文字，与历史归档分开。
+语音产生任务草稿。用户核对预览后提交一次性确认。微信只支持指定联系人、指定日期的读取，不提供发送命令。将 [采集端桥接程序](../src/recording/bridge/read.py) 安装在采集账户的 `~/.local/share/jarvis-air/read.py`，可执行的 wechat-cli 放在该账户的 `~/.local/bin`。它要求 live contacts 和 live history，重名时停止。该通道只返回最近 30 条的有限文字，与历史归档分开。
 
 飞书操作需要在归档主机授权 lark-cli。确认后可按预览给单个联系人发消息或创建个人日程。computer 仅支持状态、笔记、目录和生成文稿。请逐项启用，不要给无关账户或外部服务提供操作权限。
 

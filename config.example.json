@@ -10,6 +10,7 @@
   },
   "wechat": {
     "account": "",
+    "source_id": "",
     "live_directory": "",
     "active_seconds": 240,
     "idle_seconds": 600,

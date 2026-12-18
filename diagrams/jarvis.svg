@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="670" viewBox="0 0 720 670" role="img" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title>问一句，录音还在继续</title><desc>示例。红线持续录音。喊出 Jarvis 时，蓝线单独取前面的对话作答。</desc>
+<rect x="0" y="0" width="720" height="670" rx="25" fill="#f6f6f1"/>
+<text x="36" y="53" font-size="24" font-weight="720" text-anchor="start" fill="#086c56">JARVIS   /   01    随身问答</text>
+<text x="34" y="109" font-size="40" font-weight="750" text-anchor="start" fill="#152d3f">问一句，录音还在继续</text>
+<rect x="32" y="144" width="656" height="111" rx="20" fill="white"/>
+<text x="57" y="187" font-size="26" font-weight="550" text-anchor="start" fill="#435d70">刚才 · 对方说</text>
+<text x="57" y="232" font-size="32" font-weight="700" text-anchor="start" fill="#152d3f">“周五晚上八点，做模拟面试。”</text>
+<path d="M 126 255 L 126 312" stroke="#bb3342" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 45 312 H 672 M 655 298 L 673 312 L 655 326" stroke="#bb3342" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M58 306 v12" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M77 298 v28" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M96 303 v18" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M115 294 v36" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M134 300 v24" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M153 308 v8" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M172 301 v22" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M191 290 v44" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M210 295 v34" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M229 306 v12" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M343 307 v10" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M362 293 v38" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M381 283 v58" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M400 301 v22" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M419 304 v16" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M438 291 v42" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M457 305 v14" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M476 299 v26" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M495 307 v10" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M514 301 v22" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M533 299 v26" stroke="#bb3342" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="672" y="292" font-size="26" font-weight="700" text-anchor="end" fill="#bb3342">持续录音</text>
+<path d="M280 312 V380 M268 368 L280 382 L292 368" stroke="#1854bb" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="280" cy="312" r="20" fill="white"/>
+<circle cx="280" cy="312" r="14" fill="#1854bb"/>
+<text x="310" y="370" font-size="26" font-weight="700" text-anchor="start" fill="#1854bb">喊出 Jarvis</text>
+<rect x="32" y="398" width="656" height="100" rx="20" fill="#e3eeff"/>
+<text x="57" y="439" font-size="26" font-weight="700" text-anchor="start" fill="#1854bb">我问</text>
+<text x="57" y="479" font-size="32" font-weight="700" text-anchor="start" fill="#152d3f">“刚才说好几点面试？”</text>
+<rect x="32" y="514" width="656" height="128" rx="20" fill="#1854bb"/>
+<text x="57" y="558" font-size="32" font-weight="700" text-anchor="start" fill="white">Jarvis    “周五晚上八点。”</text>
+<text x="57" y="606" font-size="28" font-weight="550" text-anchor="start" fill="white">回答单独保存，逐字稿里只留原话。</text>
+</svg>

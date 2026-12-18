@@ -12,6 +12,8 @@
 
 [上游 MIT 声明](../src/recording/LICENSE.upstream) 随修改文件提供。组装目录还有上游第三方声明。独立 SDK、模型及其授权由部署者自行准备。此仓库不代表上游项目。
 
+![录音豆收音，iPhone 分段上传，Mac mini 保存并转写。回答回到手机。](../diagrams/system.svg)
+
 ## 1. 准备配置和源码
 
 需要 Git、Python 3.11+、uv、Node.js、pnpm、FFmpeg。Apple 端另需 macOS、Flutter、Xcode 和对应平台 SDK。下列命令从仓库根目录执行。
@@ -60,7 +62,7 @@ python3 -B deploy/assemble.py "$BUILD"
 - [录音地点](../src/recording/server/alldayrec/recording_place.py) 关联采样时间与录音片段。手机按录音状态尝试半小时采样，区分实测、邻近估算和手动命名。地名查询可能向地图服务发送坐标，系统授权及后台条件会影响采样。
 - [摘要](../src/recording/server/alldayrec/jarvis_focus.py) 在示例本机接口和模型匹配时尝试生成一分钟与五分钟概览。使用其他服务前检查录音内容是否允许离开设备。
 
-## 3. iPhone、手表与分享
+## 3. iPhone 和截图分享
 
 ```sh
 (cd "$BUILD/app" && flutter pub get && flutter test)
@@ -70,13 +72,13 @@ python3 -B deploy/assemble.py "$BUILD"
 需要可选组件时，在新组装的工程上安装 Ruby 的 xcodeproj gem，从本仓库执行下面的命令。可单独选择其中一项。脚本添加目标、启动回调、登录更新回调和嵌入阶段。修改后重新运行无签名构建。
 
 ```sh
-ruby deploy/apple.rb "$BUILD" --share --watch
+ruby deploy/apple.rb "$BUILD" --share
 (cd "$BUILD/app" && flutter build ios --no-codesign --release)
 mkdir -p "$HOME/.local/share/alldayrec/jarvis-tools"
 swiftc "$BUILD/apple/recognize.swift" -o "$HOME/.local/share/alldayrec/jarvis-tools/recognize"
 ```
 
 - 分享扩展与主应用需要同一开发团队及正确的钥匙串访问组。截图经重新编码后发送到自己的服务，OCR 工具在 Mac 运行。截图和识别结果会存入私有目录。提醒同步需要系统提醒事项权限与可写列表。
-- 手表端是可选实验模块。需要 watchOS SDK，并在服务端显式设置 `JARVIS_WATCH=1`。手表先交给已配对手机，手机收到和主机入库是两次确认。手势受设备、系统设置和前台状态限制。
+- 日常配置只用录音豆和 iPhone。仓库保留旧版手表实验源码，默认不装。如需研究，在装配时另加 `--watch`。需要 watchOS SDK，并在服务端显式设置 `JARVIS_WATCH=1`。手表先交给已配对手机，手机收到和主机入库是两次确认。手势受设备、系统设置和前台状态限制。
 - 无签名构建不能直接安装。在 Xcode 为每个目标选择自己的签名和能力。部分账号无法启用热点配置能力，可在本地 Signing.local.xcconfig 关闭 LR_ENTITLEMENTS，Wi-Fi 快传可能受限。
 - 实机前先用测试设备检查首次绑定、录音开关、补传和原件保留设置。上游设备同步可能自动开录或清理已经确认接收的设备文件。未经同意不要采集他人的录音、声纹、图片或位置。

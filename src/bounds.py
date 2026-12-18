@@ -1,4 +1,4 @@
-"""Build a first-pass, per-table coverage manifest inside wechat-use live.
+"""Build a first-pass, per-table coverage manifest inside wechat-cli live.
 Only count and time bounds here. Content is always returned by live history."""
 
 import hashlib, re, sys, json, time

@@ -1,0 +1,11 @@
+[Unit]
+Description=Recover a stalled AllDayRec reverse forward
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/libexec/alldayrec-tunnel-guard.py --recover
+TimeoutStartSec=55
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes

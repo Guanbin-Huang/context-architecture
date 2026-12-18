@@ -37,7 +37,9 @@ def review_input(s, start, end, plan):
         if not commitment(row) or CLOSE.search(row["text"]):
             continue
         text = clean(row["text"], 96)
-        if text and not any(topic and (topic in text or similar(topic, text)) for topic in excluded):
+        if text and not any(
+            topic and (topic in text or similar(topic, text)) for topic in excluded
+        ):
             picks.append([row["source"], text])
     ratings = []
     for f in s.get("feedback", []):
@@ -80,7 +82,25 @@ def paused(s):
     return bool(s.get("paused") or (ROOT / "PAUSE").exists())
 
 
-def run(at=None):
+def transport_counts(day):
+    book = load(S / "travel.json")
+    records = [
+        m
+        for e in book.get("events", [])
+        for m in e.get("reminders", [])
+        if dt.datetime.fromtimestamp(m["due"]).date().isoformat() == day
+    ]
+    return dict(
+        total=len(records),
+        sent=sum(m["state"] == "sent" for m in records),
+        unknown=sum(m["state"] == "unknown" for m in records),
+        expired=sum(m["state"] == "expired" for m in records),
+        suppressed=sum(m["state"] == "suppressed" for m in records),
+        verified=sum(m["state"] == "sent" and not m.get("err") for m in records),
+    )
+
+
+def run(at=None, counts_only=False):
     at = at or now()
     end = at.replace(hour=0, minute=0, second=0, microsecond=0)
     start = end - D(days=1)
@@ -98,14 +118,25 @@ def run(at=None):
             if load(daily).get("day", "") < day:
                 put(daily, saved)
             return "already_done"
-        if saved.get("attempts", 0) >= 3:
+        if saved.get("attempts", 0) >= 3 and not counts_only:
             return "exhausted"
-        attempt = saved.get("attempts", 0) + 1
+        attempt = saved.get("attempts", 0) + int(not counts_only)
+        errors = {}
         # Include the last hour of feedback even if normal checks are quiet.
         if s.get("sent") and (not s.get("feedback_check") or s["feedback_check"] < iso(end)):
             from notify import feedback
 
-            recent = feedback(s["sent"], at, s.get("feedback_check"))
+            try:
+                recent = feedback(s["sent"], at, s.get("feedback_check"))
+            except (
+                RuntimeError,
+                TimeoutError,
+                ValueError,
+                OSError,
+                subprocess.SubprocessError,
+            ) as exc:
+                recent = []
+                errors["feedback"] = type(exc).__name__
             ids = {f["id"] for f in s.get("feedback", [])}
             for f in recent:
                 if not f.get("id") or f["id"] in ids:
@@ -119,32 +150,59 @@ def run(at=None):
         history = [f for f in s.get("feedback", []) if f["at"] < iso(end)]
         plan = learn(history, end)
         packet = review_input(s, start, end, plan)
+        try:
+            counts = transport_counts(day)
+        except (ValueError, KeyError, OSError, TypeError) as exc:
+            counts = {}
+            errors["deadlines"] = type(exc).__name__
+        packet["定时事务统计"] = counts
+        if errors.get("feedback"):
+            packet["反馈缺口"] = "飞书读取失败，不能把缺失当作未回复"
         if paused(load(S / "status.json")):
             return "paused"
         try:
+            if counts_only:
+                raise RuntimeError("statistics_requested")
             answer = ask(packet, SCHEMA, INSTRUCTION)
             if answer["strategy"] not in LENSES:
                 raise ValueError("unknown strategy")
             fields = {
-                k: clean(answer[k], n) for k, n in [("review", 220), ("blindspot", 130), ("test", 120)]
+                k: clean(answer[k], n)
+                for k, n in [("review", 220), ("blindspot", 130), ("test", 120)]
             }
             if not all(fields.values()):
                 raise ValueError("empty review")
-        except Exception as exc:
+        except (ValueError, KeyError, TypeError) as exc:
             put(
                 path,
                 dict(
-                    day=day, model_ok=False, error=type(exc).__name__, attempts=attempt, completed=iso()
+                    day=day,
+                    model_ok=False,
+                    error=type(exc).__name__,
+                    attempts=attempt,
+                    completed=iso(),
                 ),
             )
             raise
+        except Exception as exc:
+            errors["model"] = "counts_only" if counts_only else type(exc).__name__
+            stats = s.get("stats", {}).get(day, {})
+            answer = dict(strategy="none")
+            fields = dict(
+                review=f"本地统计：完成 {stats.get('rounds', 0)} 轮判断，常规提醒 {packet['发过的条数']} 条，定时提醒已发 {counts.get('sent', 0)} 条。",
+                blindspot="只完成了统计，缺失的反馈和未完成的推理不能当成没有漏项。",
+                test="对照本人已核实的行程、待发项和发送回执。",
+            )
         if paused(load(S / "status.json")):
             return "paused"
         result = dict(
             day=day,
             completed=iso(),
             attempts=attempt,
-            model_ok=True,
+            model_ok="model" not in errors,
+            degraded=bool(errors),
+            errors=errors,
+            deadlines=counts,
             strategy=answer["strategy"],
             corrections=packet["其中被纠正为非本人的条数"],
             hours=packet["录音有文字的小时数"],
@@ -153,8 +211,9 @@ def run(at=None):
             **plan,
         )
         put(path, result)
-        put(daily, result)
-        return "completed"
+        if load(daily).get("day", "") <= day:
+            put(daily, result)
+        return "degraded" if errors else "completed"
 
 
 if __name__ == "__main__":
@@ -162,8 +221,16 @@ if __name__ == "__main__":
         raise SystemExit("assistant disabled")
     for attempt in range(3):
         try:
-            print(run(), flush=True)
-            break
+            status = run(counts_only=sys.argv[1:] == ["--counts-only"])
+            print(status, flush=True)
+            if (
+                status != "degraded"
+                or sys.argv[1:]
+                or attempt == 2
+                or load(S / "daily.json").get("model_ok")
+            ):
+                break
+            time.sleep(180 * (attempt + 1))
         except Exception:
             if attempt == 2:
                 raise

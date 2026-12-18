@@ -48,7 +48,36 @@ def duplicate(x, all_cards, at):
     )
 
 
+def reserved(x, at):
+    if x.get("delivery_owner") == "air":
+        return True
+    data = load(S / "travel.json")
+    if data.get("owner") != "air":
+        return False
+    words = " ".join(str(x.get(k, "") or "") for k in ("topic", "subject", "action", "ready"))
+    for e in data.get("events", []):
+        if not -3600 <= e["depart"] - at.timestamp() <= 48 * 3600:
+            continue
+        code = e.get("code", "")
+        if code and re.search(r"(?<![A-Za-z0-9])" + re.escape(code) + r"(?!\d)", words, re.I):
+            return True
+        when = dt.datetime.fromtimestamp(e["depart"]).strftime("%H:%M")
+        if when not in words:
+            continue
+        if e["kind"] in ("rail", "flight") and e["origin"] and e["origin"] in words:
+            return True
+        if e["kind"] == "interview" and "面试" in words:
+            return True
+        if e["kind"] == "appointment" and re.search(
+            "求职会议|求职咨询|重要预约|重要会议|预约体检", words
+        ):
+            return True
+    return False
+
+
 def queue(s, x, at):
+    if reserved(x, at):
+        return False
     if not owned(x):
         return False
     if any(
@@ -115,6 +144,8 @@ def cancelled(card, rows):
 
 
 def eligible(s, r, at, busy, talking):
+    if reserved(r, at):
+        return False
     if not owned(r) or s.get("paused") or not r["due"] <= iso(at) < r["until"] or quiet(at):
         return False
     immediate = r["mode"] == "now" and r["value"] >= 90 and r["confidence"] >= 85
@@ -155,9 +186,9 @@ def collect_feedback(s, at, force=False):
             s["feedback"].append(f)
             if len(s["feedback"]) > 256:
                 # Explicit refusals and ownership corrections outlive soft preferences.
-                s["feedback"] = [r for r in s["feedback"][:-256] if r["op"] in ("非本人", "别再提")] + s[
-                    "feedback"
-                ][-256:]
+                s["feedback"] = [
+                    r for r in s["feedback"][:-256] if r["op"] in ("非本人", "别再提")
+                ] + s["feedback"][-256:]
             if f["op"] == "暂停提醒":
                 s["paused"] = True
                 s["pending"] = []
@@ -177,7 +208,9 @@ def collect_feedback(s, at, force=False):
                     (
                         x
                         for x in reversed(s["sent"])
-                        if (x.get("key") == f["card"] if f.get("card") else x["topic"] == f["topic"])
+                        if (
+                            x.get("key") == f["card"] if f.get("card") else x["topic"] == f["topic"]
+                        )
                     ),
                     None,
                 )
@@ -205,7 +238,9 @@ def collect_feedback(s, at, force=False):
 
 def flush(s, at, busy, talking, plan=None):
     weights = (plan or {}).get("weights", {})
-    s["pending"].sort(key=lambda x: (x["mode"] != "now", -x["value"] * weights.get(C.source_type(x), 1)))
+    s["pending"].sort(
+        key=lambda x: (x["mode"] != "now", -x["value"] * weights.get(C.source_type(x), 1))
+    )
     s["pending"] = [x for x in s["pending"] if owned(x) and x["until"] > iso(at)]
     for x in list(s["pending"]):
         if not eligible(s, x, at, busy, talking):
@@ -227,7 +262,9 @@ def flush(s, at, busy, talking, plan=None):
         active, _, events = time_context(live, at)
         if not live.get("ok"):
             return
-        if not all(f in {digest(e["source"] + e["text"]) for e in events} for f in x.get("events", [])):
+        if not all(
+            f in {digest(e["source"] + e["text"]) for e in events} for f in x.get("events", [])
+        ):
             s["pending"].remove(x)
             continue
         check = now()
@@ -307,7 +344,8 @@ def evaluate(preview, observed):
         and s.get("dayplan") != dayplan
         and any(
             re.search(
-                r"出差|约谈|面试|见面|飞往|航班|高铁|客户|咨询|拜访|合作|咖啡|出发|线下|对谈", e["text"]
+                r"出差|约谈|面试|见面|飞往|航班|高铁|客户|咨询|拜访|合作|咖啡|出发|线下|对谈",
+                e["text"],
             )
             for e in upcoming
         )
@@ -318,7 +356,13 @@ def evaluate(preview, observed):
         fingerprint
         and fingerprint == s.get("voice_stamp")
         and not (
-            preview or s["pending"] or s.get("deferred") or s.get("retry_at") or cold or prep or social
+            preview
+            or s["pending"]
+            or s.get("deferred")
+            or s.get("retry_at")
+            or cold
+            or prep
+            or social
         )
     ):
         s["status"] = "waiting"
@@ -330,7 +374,9 @@ def evaluate(preview, observed):
     s["voice_stamp"] = fingerprint
     latest = rows[-1][1] if rows else s.get("jarvis_latest")
     talking = sum(r[0] > iso(at - D(seconds=55)) for r in rows) >= 4 and age(latest, at) < 28
-    s.update(jarvis_latest=latest, lag_s=round(age(latest, at)) if latest else None, talking=talking)
+    s.update(
+        jarvis_latest=latest, lag_s=round(age(latest, at)) if latest else None, talking=talking
+    )
     cutoff = iso(at - D(minutes=16))
     s.setdefault("watermark", cutoff)
     s.setdefault("owner_watermark", cutoff)
@@ -352,7 +398,9 @@ def evaluate(preview, observed):
             or (r[4] == "owner" and r[0] in owner_keys and owner_keys[r[0]] not in seen)
         )
     ]
-    personal_turns = [x for x in clips([r for r in finalized if r[0] > cutoff], 10) if commitment(x)]
+    personal_turns = [
+        x for x in clips([r for r in finalized if r[0] > cutoff], 10) if commitment(x)
+    ]
     fresh = "".join(v[2] for v in new if v[0] > cutoff)
     urgent = any(HINT.search(x["text"]) for x in personal_turns)
     fast = bool(personal_turns) or (len(fresh) >= 32 and HINT.search(fresh) and NEED.search(fresh))
@@ -402,11 +450,16 @@ def evaluate(preview, observed):
     items = recent + upcoming + social
     if age(s.get("last_review"), at) >= 3600 and rows:
         items += (
-            clips([r for r in rows if r[0] <= iso(at - D(minutes=16))], 3) if reason != "review" else []
+            clips([r for r in rows if r[0] <= iso(at - D(minutes=16))], 3)
+            if reason != "review"
+            else []
         )
         s["last_review"] = iso(at)
     s.update(
-        status="reasoning", trigger=reason or "preview", last_thought=iso(at), thoughts=s["thoughts"] + 1
+        status="reasoning",
+        trigger=reason or "preview",
+        last_thought=iso(at),
+        thoughts=s["thoughts"] + 1,
     )
     put(STATE, s)
     try:
@@ -450,6 +503,14 @@ def evaluate(preview, observed):
     except Exception as err:
         s.update(status="model_error", error=type(err).__name__, retry_at=iso(now() + D(minutes=5)))
         finish(s, calendar)
+        # A temporarily unavailable CLI must not tear down the long-running watcher.
+        # Keep the previous watermark and the scheduled retry. Preview still fails visibly.
+        if not preview and (
+            isinstance(err, TimeoutError)
+            or isinstance(err, RuntimeError)
+            and re.fullmatch(r"codex exit -?\d+", str(err))
+        ):
+            return
         raise
     if preview:
         put(S / "preview.json", result)
